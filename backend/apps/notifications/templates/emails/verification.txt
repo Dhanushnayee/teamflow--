@@ -1,0 +1,13 @@
+{{ heading }}
+
+Hi {{ recipient_name|default:"there" }},
+
+{{ body_text }}
+{% if otp_code %}
+Verification code: {{ otp_code }}
+{% endif %}{% if action_url %}
+{{ action_label|default:"Verify" }}: {{ action_url }}
+{% endif %}
+Expires in {{ expires_label }}. For your security, never share this link or code.
+
+-- TeamFlow

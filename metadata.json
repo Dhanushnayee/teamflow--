@@ -1,0 +1,8 @@
+{
+  "name": "1 TeamFlow",
+  "description": "Team Collaboration \u0026 Project Management Platform — Phase 1 project foundation, architecture structure, and live API health verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

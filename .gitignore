@@ -1,0 +1,37 @@
+# Node / Frontend
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+
+# Python / Django Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+ENV/
+backend/staticfiles/
+backend/media/
+db.sqlite3
+*.sqlite3
+data/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# IDE / OS / Logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*
+.vscode/
+.idea/
+.playwright-cli/

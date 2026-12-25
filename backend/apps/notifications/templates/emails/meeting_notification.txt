@@ -1,0 +1,10 @@
+{{ event_label }}: {{ meeting_title }}
+
+{{ summary }}
+When: {{ start_label }}
+{% if organizer_name %}Organizer: {{ organizer_name }}
+{% endif %}{% if location %}Location: {{ location }}
+{% endif %}
+{{ action_label|default:"View Meeting" }}: {{ action_url }}
+
+-- TeamFlow

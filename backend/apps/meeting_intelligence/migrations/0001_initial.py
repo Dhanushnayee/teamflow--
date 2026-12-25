@@ -1,0 +1,136 @@
+from django.db import migrations, models
+import django.db.models.deletion
+
+
+class Migration(migrations.Migration):
+    initial = True
+
+    dependencies = [
+        ("calendar_events", "0001_initial"),
+        ("files", "0001_initial"),
+        ("organizations", "0001_initial"),
+        ("projects", "0001_initial"),
+        ("tasks", "0001_initial"),
+        ("teams", "0001_initial"),
+    ]
+
+    operations = [
+        migrations.CreateModel(
+            name="MeetingMetadata",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("meeting_type", models.CharField(choices=[("TEAM_MEETING", "Team Meeting"), ("PROJECT_MEETING", "Project Meeting"), ("ONE_TO_ONE", "One-to-One Meeting"), ("ORGANIZATION_MEETING", "Organization Meeting"), ("SPRINT_PLANNING", "Sprint Planning"), ("DAILY_STANDUP", "Daily Standup"), ("SPRINT_REVIEW", "Sprint Review"), ("RETROSPECTIVE", "Retrospective"), ("CLIENT_MEETING", "Client Meeting")], db_index=True, default="TEAM_MEETING", max_length=32)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("attachments", models.ManyToManyField(blank=True, related_name="linked_meetings", to="files.managedfile")),
+                ("event", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="meeting_metadata", to="calendar_events.calendarevent")),
+                ("organizer", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="organized_meetings", to="organizations.organizationmembership")),
+            ],
+            options={"db_table": "teamflow_meeting_metadata"},
+        ),
+        migrations.CreateModel(
+            name="MeetingAgendaItem",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("title", models.CharField(max_length=200)),
+                ("description", models.TextField(blank=True, default="")),
+                ("duration_minutes", models.PositiveIntegerField(default=10)),
+                ("position", models.PositiveIntegerField(db_index=True, default=0)),
+                ("status", models.CharField(choices=[("PENDING", "Pending"), ("IN_PROGRESS", "In Progress"), ("COMPLETED", "Completed"), ("SKIPPED", "Skipped")], default="PENDING", max_length=20)),
+                ("notes", models.TextField(blank=True, default="")),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("meeting", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="agenda_items", to="calendar_events.calendarevent")),
+                ("presenter", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="presented_agenda_items", to="organizations.organizationmembership")),
+            ],
+            options={"db_table": "teamflow_meeting_agenda_items", "ordering": ["position", "id"]},
+        ),
+        migrations.CreateModel(
+            name="MeetingMinutes",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("summary", models.TextField(blank=True, default="")),
+                ("discussion_points", models.TextField(blank=True, default="")),
+                ("decisions_summary", models.TextField(blank=True, default="")),
+                ("action_items_summary", models.TextField(blank=True, default="")),
+                ("risks_and_blockers", models.TextField(blank=True, default="")),
+                ("next_steps", models.TextField(blank=True, default="")),
+                ("status", models.CharField(choices=[("DRAFT", "Draft"), ("PUBLISHED", "Published")], db_index=True, default="DRAFT", max_length=16)),
+                ("published_at", models.DateTimeField(blank=True, null=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("attachments", models.ManyToManyField(blank=True, related_name="linked_minutes", to="files.managedfile")),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="authored_minutes", to="organizations.organizationmembership")),
+                ("meeting", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="meeting_minutes_entries", to="calendar_events.calendarevent")),
+            ],
+            options={"db_table": "teamflow_meeting_minutes", "ordering": ["-updated_at"]},
+        ),
+        migrations.CreateModel(
+            name="MeetingDecision",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("title", models.CharField(max_length=220)),
+                ("description", models.TextField(blank=True, default="")),
+                ("reasoning", models.TextField(blank=True, default="")),
+                ("status", models.CharField(choices=[("PROPOSED", "Proposed"), ("APPROVED", "Approved"), ("REJECTED", "Rejected"), ("SUPERSEDED", "Superseded")], db_index=True, default="PROPOSED", max_length=16)),
+                ("decided_at", models.DateTimeField(blank=True, null=True)),
+                ("decision_date", models.DateField(blank=True, null=True)),
+                ("history", models.JSONField(blank=True, default=list)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("attachments", models.ManyToManyField(blank=True, related_name="linked_decisions", to="files.managedfile")),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_decisions", to="organizations.organizationmembership")),
+                ("linked_tasks", models.ManyToManyField(blank=True, related_name="linked_decisions", to="tasks.task")),
+                ("meeting", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="decisions", to="calendar_events.calendarevent")),
+                ("organization", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="meeting_decisions", to="organizations.organization")),
+                ("owner", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="owned_decisions", to="organizations.organizationmembership")),
+                ("project", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="meeting_decisions", to="projects.project")),
+                ("team", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="meeting_decisions", to="teams.team")),
+            ],
+            options={"db_table": "teamflow_meeting_decisions", "ordering": ["-created_at"]},
+        ),
+        migrations.CreateModel(
+            name="MeetingActionItem",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("title", models.CharField(max_length=220)),
+                ("description", models.TextField(blank=True, default="")),
+                ("due_date", models.DateField(blank=True, null=True)),
+                ("priority", models.CharField(choices=[("LOW", "Low"), ("MEDIUM", "Medium"), ("HIGH", "High"), ("URGENT", "Urgent")], default="MEDIUM", max_length=16)),
+                ("status", models.CharField(choices=[("OPEN", "Open"), ("IN_PROGRESS", "In Progress"), ("DONE", "Done"), ("CANCELLED", "Cancelled")], db_index=True, default="OPEN", max_length=16)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("assigned_to", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="meeting_action_items", to="organizations.organizationmembership")),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_action_items", to="organizations.organizationmembership")),
+                ("linked_task", models.OneToOneField(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="source_action_item", to="tasks.task")),
+                ("meeting", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="action_items", to="calendar_events.calendarevent")),
+                ("project", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="meeting_action_items", to="projects.project")),
+                ("team", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="meeting_action_items", to="teams.team")),
+            ],
+            options={"db_table": "teamflow_meeting_action_items", "ordering": ["-created_at"]},
+        ),
+        migrations.CreateModel(
+            name="MeetingAttendanceRecord",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("attendance_status", models.CharField(choices=[("INVITED", "Invited"), ("ACCEPTED", "Accepted"), ("DECLINED", "Declined"), ("TENTATIVE", "Tentative"), ("ATTENDED", "Attended"), ("ABSENT", "Absent")], db_index=True, default="INVITED", max_length=16)),
+                ("notes", models.CharField(blank=True, default="", max_length=255)),
+                ("recorded_at", models.DateTimeField(auto_now=True)),
+                ("participant", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="attendance_record", to="calendar_events.eventparticipant")),
+                ("recorded_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="recorded_attendances", to="organizations.organizationmembership")),
+            ],
+            options={"db_table": "teamflow_meeting_attendance"},
+        ),
+        migrations.CreateModel(
+            name="MeetingActivity",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("action", models.CharField(db_index=True, max_length=64)),
+                ("metadata", models.JSONField(blank=True, default=dict)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("actor", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="meeting_activities", to="organizations.organizationmembership")),
+                ("meeting", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="intelligence_activities", to="calendar_events.calendarevent")),
+            ],
+            options={"db_table": "teamflow_meeting_activities", "ordering": ["-created_at"]},
+        ),
+    ]

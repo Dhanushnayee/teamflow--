@@ -1,0 +1,10 @@
+{{ event_label }}: {{ task_key }} - {{ task_title }}
+
+{{ summary }}
+{% if project_name %}Project: {{ project_name }}
+{% endif %}{% if priority %}Priority: {{ priority }}
+{% endif %}{% if due_date %}Due Date: {{ due_date }}
+{% endif %}
+{{ action_label|default:"Open Task" }}: {{ action_url }}
+
+-- TeamFlow

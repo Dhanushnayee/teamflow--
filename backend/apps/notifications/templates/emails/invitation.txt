@@ -1,0 +1,7 @@
+You're invited to {{ target_name }}
+
+{{ inviter_name }} invited you to join the {{ target_name }} {{ invite_kind|lower }} in {{ organization_name }} as {{ role_label }}.
+
+{{ action_label|default:"Accept Invitation" }}: {{ action_url }}
+
+-- TeamFlow

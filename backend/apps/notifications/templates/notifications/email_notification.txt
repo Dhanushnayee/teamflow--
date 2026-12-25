@@ -1,0 +1,10 @@
+TeamFlow Notification ({{ organization_name }})
+
+{{ notification.title }}
+
+{{ notification.message }}
+
+View in TeamFlow: {{ action_link }}
+
+---
+You are receiving this email because email alerts are enabled for {{ notification.category }} notifications in your TeamFlow settings.

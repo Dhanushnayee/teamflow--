@@ -1,0 +1,13 @@
+SECURITY ALERT: {{ heading }}
+
+Hi {{ recipient_name|default:"there" }},
+
+{{ alert_summary }}
+{% if details %}{% for item in details %}
+- {{ item.label }}: {{ item.value }}{% endfor %}
+{% endif %}
+{{ action_label|default:"Review Account Security" }}: {{ action_url }}
+
+If this was not you, change your password immediately and revoke active sessions.
+
+-- TeamFlow

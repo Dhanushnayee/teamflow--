@@ -1,0 +1,216 @@
+from django.db import migrations, models
+import django.db.models.deletion
+from django.db.models.functions import Lower
+
+
+class Migration(migrations.Migration):
+    initial = True
+
+    dependencies = [
+        ("organizations", "0001_initial"),
+        ("tasks", "0001_initial"),
+    ]
+
+    operations = [
+        migrations.CreateModel(
+            name="TaskWorkflow",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("name", models.CharField(max_length=120)),
+                ("description", models.CharField(blank=True, default="", max_length=255)),
+                ("is_default", models.BooleanField(default=False)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("organization", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="task_workflows", to="organizations.organization")),
+            ],
+            options={"db_table": "teamflow_task_workflows", "ordering": ["-is_default", "name"]},
+        ),
+        migrations.CreateModel(
+            name="TaskWorkflowStatus",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("slug", models.CharField(max_length=40)),
+                ("label", models.CharField(max_length=60)),
+                ("color", models.CharField(default="#64748B", max_length=16)),
+                ("category", models.CharField(default="todo", max_length=20)),
+                ("position", models.PositiveIntegerField(default=0)),
+                ("is_terminal", models.BooleanField(default=False)),
+                ("is_default", models.BooleanField(default=False)),
+                ("allowed_transitions", models.JSONField(blank=True, default=list)),
+                ("workflow", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="statuses", to="task_automation.taskworkflow")),
+            ],
+            options={"db_table": "teamflow_task_workflow_statuses", "ordering": ["position", "id"]},
+        ),
+        migrations.CreateModel(
+            name="TaskHierarchy",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("parent", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="subtask_links", to="tasks.task")),
+                ("task", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="hierarchy", to="tasks.task")),
+            ],
+            options={"db_table": "teamflow_task_hierarchy"},
+        ),
+        migrations.CreateModel(
+            name="TaskChecklistItem",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("title", models.CharField(max_length=240)),
+                ("is_completed", models.BooleanField(default=False)),
+                ("position", models.PositiveIntegerField(default=0)),
+                ("completed_at", models.DateTimeField(blank=True, null=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("completed_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="completed_checklists", to="organizations.organizationmembership")),
+                ("task", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="checklist_items", to="tasks.task")),
+            ],
+            options={"db_table": "teamflow_task_checklist_items", "ordering": ["position", "id"]},
+        ),
+        migrations.CreateModel(
+            name="TaskDependency",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("dependency_type", models.CharField(default="finish_to_start", max_length=24)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_dependencies", to="organizations.organizationmembership")),
+                ("depends_on", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="dependents", to="tasks.task")),
+                ("task", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="dependencies", to="tasks.task")),
+            ],
+            options={"db_table": "teamflow_task_dependencies"},
+        ),
+        migrations.CreateModel(
+            name="TaskRecurrence",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("frequency", models.CharField(default="weekly", max_length=16)),
+                ("interval", models.PositiveIntegerField(default=1)),
+                ("weekdays", models.JSONField(blank=True, default=list)),
+                ("monthly_day", models.PositiveSmallIntegerField(blank=True, null=True)),
+                ("timezone", models.CharField(default="UTC", max_length=64)),
+                ("start_date", models.DateField()),
+                ("end_date", models.DateField(blank=True, null=True)),
+                ("never_ends", models.BooleanField(default=False)),
+                ("status", models.CharField(db_index=True, default="active", max_length=16)),
+                ("next_run_date", models.DateField(blank=True, db_index=True, null=True)),
+                ("last_generated_for_date", models.DateField(blank=True, null=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_recurrences", to="organizations.organizationmembership")),
+                ("organization", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="task_recurrences", to="organizations.organization")),
+                ("template_task", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="recurrence_rules", to="tasks.task")),
+            ],
+            options={"db_table": "teamflow_task_recurrences", "ordering": ["-updated_at"]},
+        ),
+        migrations.CreateModel(
+            name="TaskRecurrenceLog",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("scheduled_date", models.DateField()),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("generated_task", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="generated_from_recurrence", to="tasks.task")),
+                ("recurrence", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="generation_logs", to="task_automation.taskrecurrence")),
+            ],
+            options={"db_table": "teamflow_task_recurrence_logs"},
+        ),
+        migrations.CreateModel(
+            name="TaskTemplate",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("name", models.CharField(max_length=140)),
+                ("description", models.TextField(blank=True, default="")),
+                ("default_priority", models.CharField(default="medium", max_length=16)),
+                ("default_status", models.CharField(default="todo", max_length=40)),
+                ("estimated_hours", models.DecimalField(blank=True, decimal_places=2, max_digits=7, null=True)),
+                ("default_labels", models.JSONField(blank=True, default=list)),
+                ("checklist_items", models.JSONField(blank=True, default=list)),
+                ("subtasks", models.JSONField(blank=True, default=list)),
+                ("default_assignee_rule", models.CharField(default="none", max_length=24)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_task_templates", to="organizations.organizationmembership")),
+                ("organization", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="task_templates", to="organizations.organization")),
+            ],
+            options={"db_table": "teamflow_task_templates", "ordering": ["name"]},
+        ),
+        migrations.CreateModel(
+            name="AutomationRule",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("name", models.CharField(max_length=140)),
+                ("description", models.CharField(blank=True, default="", max_length=255)),
+                ("trigger", models.CharField(db_index=True, max_length=32)),
+                ("conditions", models.JSONField(blank=True, default=list)),
+                ("actions", models.JSONField(blank=True, default=list)),
+                ("is_enabled", models.BooleanField(db_index=True, default=True)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("created_by", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="created_automation_rules", to="organizations.organizationmembership")),
+                ("organization", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="automation_rules", to="organizations.organization")),
+            ],
+            options={"db_table": "teamflow_automation_rules", "ordering": ["name"]},
+        ),
+        migrations.CreateModel(
+            name="AutomationExecution",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("trigger", models.CharField(max_length=32)),
+                ("dedup_key", models.CharField(max_length=160, unique=True)),
+                ("status", models.CharField(default="executed", max_length=16)),
+                ("summary", models.CharField(blank=True, default="", max_length=255)),
+                ("executed_at", models.DateTimeField(auto_now_add=True)),
+                ("rule", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="executions", to="task_automation.automationrule")),
+                ("task", models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name="automation_executions", to="tasks.task")),
+            ],
+            options={"db_table": "teamflow_automation_executions", "ordering": ["-executed_at"]},
+        ),
+        migrations.CreateModel(
+            name="TaskTimeEntry",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("started_at", models.DateTimeField()),
+                ("ended_at", models.DateTimeField(blank=True, null=True)),
+                ("duration_minutes", models.PositiveIntegerField(default=0)),
+                ("note", models.CharField(blank=True, default="", max_length=255)),
+                ("is_running", models.BooleanField(db_index=True, default=False)),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("task", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="time_entries", to="tasks.task")),
+                ("user", models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name="task_time_entries", to="organizations.organizationmembership")),
+            ],
+            options={"db_table": "teamflow_task_time_entries", "ordering": ["-started_at"]},
+        ),
+        migrations.CreateModel(
+            name="TaskSLA",
+            fields=[
+                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
+                ("target_hours", models.DecimalField(decimal_places=2, default=24, max_digits=7)),
+                ("reminder_hours_before", models.PositiveIntegerField(default=4)),
+                ("started_at", models.DateTimeField()),
+                ("due_at", models.DateTimeField(db_index=True)),
+                ("escalation_enabled", models.BooleanField(default=True)),
+                ("reminder_sent_at", models.DateTimeField(blank=True, null=True)),
+                ("breach_notified_at", models.DateTimeField(blank=True, null=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("task", models.OneToOneField(on_delete=django.db.models.deletion.CASCADE, related_name="sla", to="tasks.task")),
+            ],
+            options={"db_table": "teamflow_task_slas"},
+        ),
+        migrations.AddConstraint(
+            model_name="taskworkflow",
+            constraint=models.UniqueConstraint(Lower("name"), "organization", name="tf_unique_workflow_name_per_org"),
+        ),
+        migrations.AddConstraint(
+            model_name="taskworkflowstatus",
+            constraint=models.UniqueConstraint(fields=["workflow", "slug"], name="tf_unique_workflow_status_slug"),
+        ),
+        migrations.AddConstraint(
+            model_name="taskdependency",
+            constraint=models.UniqueConstraint(fields=["task", "depends_on", "dependency_type"], name="tf_unique_task_dependency"),
+        ),
+        migrations.AddConstraint(
+            model_name="taskrecurrencelog",
+            constraint=models.UniqueConstraint(fields=["recurrence", "scheduled_date"], name="tf_unique_recurrence_generation"),
+        ),
+        migrations.AddConstraint(
+            model_name="tasktemplate",
+            constraint=models.UniqueConstraint(Lower("name"), "organization", name="tf_unique_task_template_per_org"),
+        ),
+    ]

@@ -1,0 +1,721 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    min-height: 100%;
+    overflow-x: clip;
+  }
+
+  body {
+    min-height: 100%;
+    margin: 0;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  #root {
+    min-height: 100vh;
+    width: 100%;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.app-shell-fixed {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
+.sidebar-shell {
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+}
+
+.sidebar-scroll {
+  min-height: 0;
+  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.38) transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.34);
+  border-radius: 9999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.58);
+}
+
+.main-scroll {
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+}
+
+.main-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+
+.main-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.main-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(100, 116, 139, 0.25);
+  border-radius: 9999px;
+}
+
+.main-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(100, 116, 139, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* FullCalendar TeamFlow theme alignment */
+.teamflow-fc .fc {
+  --fc-border-color: #e2e8f0;
+  --fc-today-bg-color: #eff6ff;
+  --fc-neutral-bg-color: #f8fafc;
+  --fc-list-event-hover-bg-color: #f1f5f9;
+  --fc-event-border-color: transparent;
+  --fc-page-bg-color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+}
+
+.teamflow-fc .fc .fc-col-header-cell-cushion {
+  padding: 0.625rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #475569;
+}
+
+.teamflow-fc .fc .fc-daygrid-day-number {
+  padding: 0.375rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: #334155;
+  font-variant-numeric: tabular-nums;
+}
+
+.teamflow-fc .fc .fc-day-today .fc-daygrid-day-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  margin: 0.25rem;
+  padding: 0;
+  border-radius: 9999px;
+  background-color: #0f172a;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.teamflow-fc .fc .fc-event {
+  border-radius: 0.375rem;
+  padding: 1px 4px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.teamflow-fc .fc .tf-fc-cancelled {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.teamflow-fc .fc .tf-fc-integrated {
+  border-style: dashed !important;
+  border-width: 1px !important;
+}
+
+.teamflow-fc .fc .fc-timegrid-slot-label-cushion {
+  font-size: 0.7rem;
+  color: #64748b;
+  font-variant-numeric: tabular-nums;
+}
+
+.teamflow-fc .fc .fc-list-day-cushion {
+  background-color: #f8fafc;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: #334155;
+}
+
+/* Kanban board: separate column containers, independent vertical scroll, all scrollbars hidden */
+.kanban-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.kanban-no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.kanban-page {
+  min-width: 0;
+  width: 100%;
+  overflow-x: clip;
+}
+
+.kanban-board {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 8px;
+}
+
+.kanban-column {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 308px;
+  width: 308px;
+  min-width: 308px;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid #e2e8f0;
+  background-color: #f1f5f9;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.kanban-column--over {
+  border-color: rgba(59, 130, 246, 0.55);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
+}
+
+.kanban-column-header {
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(203, 213, 225, 0.65);
+  background-color: #f1f5f9;
+}
+
+.kanban-task-list {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 0.625rem;
+  height: auto;
+  min-height: 0;
+  overflow-y: visible;
+  overflow-x: clip;
+}
+
+/* Applied only when a column holds more than 15 tasks; JS refines max-height to exact 15 cards */
+.kanban-task-list--scrollable {
+  max-height: 2160px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
+.kanban-task-card {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.kanban-task-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.18), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.kanban-task-card--selected {
+  border-color: #3b82f6;
+  background-color: #f0f7ff;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+}
+
+.kanban-task-card--overdue {
+  border-left-width: 3px;
+  border-left-color: #f43f5e;
+}
+
+.kanban-task-card--dragging {
+  border-color: #2563eb;
+  box-shadow: 0 14px 28px -10px rgba(15, 23, 42, 0.28), 0 0 0 2px rgba(59, 130, 246, 0.24);
+}
+
+.kanban-priority-low {
+  background-color: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.kanban-priority-medium {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.kanban-priority-high {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.kanban-priority-critical {
+  background-color: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+.kanban-tag-chip {
+  background-color: #f8fafc;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.kanban-due-overdue {
+  background-color: #fff1f2;
+  color: #be123c;
+}
+
+/* Task Calendar: accessible light-theme surfaces, status/priority pills, and drop states */
+.tcal-day-cell {
+  background-color: #ffffff;
+}
+
+.tcal-day-cell--muted {
+  background-color: #f8fafc;
+}
+
+.tcal-day-cell--selected {
+  background-color: #f0f7ff;
+}
+
+.tcal-day-cell--drop {
+  background-color: #eff6ff;
+  box-shadow: inset 0 0 0 2px #3b82f6;
+}
+
+.tcal-task-card {
+  background-color: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.tcal-task-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 4px 12px -6px rgba(15, 23, 42, 0.16);
+}
+
+.tcal-task-card--overdue {
+  border-left-width: 3px;
+  border-left-color: #e11d48;
+  background-color: #fffafb;
+}
+
+.tcal-task-card--selected {
+  border-color: #3b82f6;
+  background-color: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.22);
+}
+
+.tcal-priority-low {
+  background-color: #f1f5f9;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.tcal-priority-medium {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.tcal-priority-high {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.tcal-priority-critical {
+  background-color: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+.tcal-status-backlog {
+  background-color: #f8fafc;
+  color: #475569;
+  border-color: #e2e8f0;
+}
+
+.tcal-status-todo {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border-color: #bae6fd;
+}
+
+.tcal-status-in-progress {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.tcal-status-in-review {
+  background-color: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.tcal-status-done {
+  background-color: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.tcal-status-cancelled {
+  background-color: #fff1f2;
+  color: #be123c;
+  border-color: #fecdd3;
+}
+
+@media (max-width: 639px) {
+  .kanban-column {
+    flex: 0 0 min(86vw, 312px);
+    width: min(86vw, 312px);
+    min-width: min(86vw, 312px);
+    height: auto;
+    max-height: none;
+  }
+}
+
+/* Phase 13: Global Theme (light / dark / system), Density, and Reduced Motion */
+html[data-reduced-motion='true'] *,
+html[data-reduced-motion='true'] *::before,
+html[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-density='compact'] main[data-testid='main-scroll-area'] {
+  padding-top: 1rem;
+  padding-bottom: 1.5rem;
+}
+
+html[data-density='compact'] table th,
+html[data-density='compact'] table td {
+  padding-top: 0.45rem !important;
+  padding-bottom: 0.45rem !important;
+}
+
+html[data-density='compact'] .rounded-xl.border {
+  padding-top: 0.875rem;
+  padding-bottom: 0.875rem;
+}
+
+html[data-density='compact'] .rounded-xl.border.overflow-hidden,
+html[data-density='compact'] .kanban-column,
+html[data-density='compact'] .kanban-task-list > * {
+  padding-top: initial;
+  padding-bottom: initial;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+html[data-theme='dark'] body {
+  background-color: #0b1120;
+  color: #e2e8f0;
+}
+
+html[data-theme='dark'] header,
+html[data-theme='dark'] .bg-white {
+  background-color: #111827 !important;
+}
+
+html[data-theme='dark'] .bg-slate-50,
+html[data-theme='dark'] .bg-slate-50\/70,
+html[data-theme='dark'] .bg-slate-50\/60,
+html[data-theme='dark'] .bg-slate-50\/80 {
+  background-color: #0b1120 !important;
+}
+
+html[data-theme='dark'] .bg-slate-100,
+html[data-theme='dark'] .bg-slate-100\/80,
+html[data-theme='dark'] .hover\:bg-slate-50:hover,
+html[data-theme='dark'] .hover\:bg-slate-100:hover {
+  background-color: #1e293b !important;
+}
+
+html[data-theme='dark'] .border-slate-200,
+html[data-theme='dark'] .border-slate-200\/80,
+html[data-theme='dark'] .border-slate-100,
+html[data-theme='dark'] .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html[data-theme='dark'] .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #1f2937 !important;
+}
+
+html[data-theme='dark'] .text-slate-900,
+html[data-theme='dark'] .text-slate-800 {
+  color: #f1f5f9 !important;
+}
+
+html[data-theme='dark'] .text-slate-700,
+html[data-theme='dark'] .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme='dark'] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html[data-theme='dark'] input,
+html[data-theme='dark'] select,
+html[data-theme='dark'] textarea {
+  background-color: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+html[data-theme='dark'] input::placeholder,
+html[data-theme='dark'] textarea::placeholder {
+  color: #64748b;
+}
+
+html[data-theme='dark'] .teamflow-fc .fc {
+  --fc-border-color: #1f2937;
+  --fc-today-bg-color: rgba(59, 130, 246, 0.14);
+  --fc-neutral-bg-color: #0f172a;
+  --fc-list-event-hover-bg-color: #1e293b;
+  --fc-page-bg-color: #111827;
+}
+
+html[data-theme='dark'] .teamflow-fc .fc .fc-col-header-cell-cushion,
+html[data-theme='dark'] .teamflow-fc .fc .fc-daygrid-day-number,
+html[data-theme='dark'] .teamflow-fc .fc .fc-list-day-cushion {
+  color: #cbd5e1;
+  background-color: transparent;
+}
+
+html[data-theme='dark'] .recharts-cartesian-axis-tick-value,
+html[data-theme='dark'] .recharts-text {
+  fill: #94a3b8 !important;
+}
+
+html[data-theme='dark'] .recharts-default-tooltip {
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme='dark'] .bg-slate-900 {
+  background-color: #2563eb;
+}
+
+html[data-theme='dark'] aside.bg-\[\#0F172A\] {
+  background-color: #090e1a !important;
+}
+
+html[data-theme='dark'] .kanban-column {
+  border-color: #1e293b;
+  background-color: #0f172a;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.32);
+}
+
+html[data-theme='dark'] .kanban-column--over {
+  border-color: rgba(96, 165, 250, 0.65);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+}
+
+html[data-theme='dark'] .kanban-column-header {
+  border-bottom-color: #1e293b;
+  background-color: #0f172a !important;
+}
+
+html[data-theme='dark'] .kanban-task-card {
+  background-color: #162033;
+  border-color: #263348;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme='dark'] .kanban-task-card:hover {
+  border-color: #3b4f6e;
+  box-shadow: 0 8px 18px -10px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme='dark'] .kanban-task-card--selected {
+  border-color: #60a5fa;
+  background-color: #172554;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.28);
+}
+
+html[data-theme='dark'] .kanban-task-card--overdue {
+  border-left-color: #fb7185;
+}
+
+html[data-theme='dark'] .kanban-priority-low {
+  background-color: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+html[data-theme='dark'] .kanban-priority-medium {
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+html[data-theme='dark'] .kanban-priority-high {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html[data-theme='dark'] .kanban-priority-critical {
+  background-color: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+html[data-theme='dark'] .kanban-tag-chip {
+  background-color: #0f172a;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+html[data-theme='dark'] .kanban-due-overdue {
+  background-color: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+}
+
+html[data-theme='dark'] .kanban-column-header .bg-white {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #cbd5e1 !important;
+}
+
+html[data-theme='dark'] .tcal-day-cell {
+  background-color: #0f172a;
+}
+
+html[data-theme='dark'] .tcal-day-cell--muted {
+  background-color: #0b1120;
+}
+
+html[data-theme='dark'] .tcal-day-cell--selected {
+  background-color: #172554;
+}
+
+html[data-theme='dark'] .tcal-day-cell--drop {
+  background-color: #172554;
+  box-shadow: inset 0 0 0 2px #60a5fa;
+}
+
+html[data-theme='dark'] .tcal-task-card {
+  background-color: #162033;
+  border-color: #263348;
+}
+
+html[data-theme='dark'] .tcal-task-card:hover {
+  border-color: #3b4f6e;
+}
+
+html[data-theme='dark'] .tcal-task-card--overdue {
+  border-left-color: #fb7185;
+  background-color: #231620;
+}
+
+html[data-theme='dark'] .tcal-task-card--selected {
+  border-color: #60a5fa;
+  background-color: #172554;
+}
+
+html[data-theme='dark'] .tcal-priority-low,
+html[data-theme='dark'] .tcal-status-backlog {
+  background-color: #1e293b;
+  color: #cbd5e1;
+  border-color: #334155;
+}
+
+html[data-theme='dark'] .tcal-priority-medium,
+html[data-theme='dark'] .tcal-status-in-progress {
+  background-color: rgba(59, 130, 246, 0.16);
+  color: #93c5fd;
+  border-color: rgba(59, 130, 246, 0.35);
+}
+
+html[data-theme='dark'] .tcal-status-todo {
+  background-color: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(14, 165, 233, 0.35);
+}
+
+html[data-theme='dark'] .tcal-priority-high,
+html[data-theme='dark'] .tcal-status-in-review {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+html[data-theme='dark'] .tcal-status-done {
+  background-color: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+html[data-theme='dark'] .tcal-priority-critical,
+html[data-theme='dark'] .tcal-status-cancelled {
+  background-color: rgba(244, 63, 94, 0.16);
+  color: #fda4af;
+  border-color: rgba(244, 63, 94, 0.35);
+}

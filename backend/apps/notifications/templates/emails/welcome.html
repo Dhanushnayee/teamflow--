@@ -1,0 +1,12 @@
+{% extends "emails/base.html" %}
+{% block title %}Welcome to TeamFlow{% endblock %}
+{% block header_badge %}Welcome{% endblock %}
+{% block content %}
+  <h1 style="margin:0 0 12px 0;font-size:21px;font-weight:700;color:#0f172a;line-height:1.3;">Welcome to {{ organization_name|default:"TeamFlow" }}</h1>
+  <p style="margin:0 0 16px 0;color:#334155;">Hi {{ recipient_name|default:"there" }},</p>
+  <p style="margin:0 0 18px 0;color:#334155;">Your workspace is ready. Bring your teams, projects, tasks, meetings, and collaborative whiteboards together in one place.</p>
+  <p style="margin:0 0 22px 0;">
+    <a href="{{ action_url }}" style="display:inline-block;padding:12px 24px;background-color:#0284c7;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;border-radius:8px;">{{ action_label|default:"Open My Workspace" }}</a>
+  </p>
+  <p style="margin:0;font-size:13px;color:#64748b;">Need help getting started? Visit your workspace overview to pin projects and configure preferences.</p>
+{% endblock %}

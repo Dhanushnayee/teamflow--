@@ -1,0 +1,9 @@
+Welcome to {{ organization_name|default:"TeamFlow" }}!
+
+Hi {{ recipient_name|default:"there" }},
+
+Your TeamFlow workspace is ready.
+
+{{ action_label|default:"Open My Workspace" }}: {{ action_url }}
+
+-- TeamFlow

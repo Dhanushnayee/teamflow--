@@ -1,0 +1,43 @@
+from django.urls import path
+
+from .views import (
+    EmployeeSearchView,
+    FileSearchView,
+    GlobalSearchView,
+    MeetingSearchView,
+    MessageSearchView,
+    ProjectSearchView,
+    SavedSearchDetailView,
+    SavedSearchListCreateView,
+    SavedSearchRunView,
+    SearchAllView,
+    SearchHistoryClearView,
+    SearchHistoryDeleteView,
+    SearchHistoryListView,
+    SearchSuggestionsView,
+    TaskSearchView,
+    TeamSearchView,
+)
+
+urlpatterns = [
+    path("", GlobalSearchView.as_view(), name="search-global"),
+    path("suggestions/", SearchSuggestionsView.as_view(), name="search-suggestions"),
+    path("all/", SearchAllView.as_view(), name="search-all"),
+    path("projects/", ProjectSearchView.as_view(), name="search-projects"),
+    path("tasks/", TaskSearchView.as_view(), name="search-tasks"),
+    path("teams/", TeamSearchView.as_view(), name="search-teams"),
+    path("employees/", EmployeeSearchView.as_view(), name="search-employees"),
+    path("messages/", MessageSearchView.as_view(), name="search-messages"),
+    path("meetings/", MeetingSearchView.as_view(), name="search-meetings"),
+    path("files/", FileSearchView.as_view(), name="search-files"),
+    path("advanced/tasks/", TaskSearchView.as_view(), name="search-advanced-tasks"),
+    path("advanced/projects/", ProjectSearchView.as_view(), name="search-advanced-projects"),
+    path("advanced/teams/", TeamSearchView.as_view(), name="search-advanced-teams"),
+    path("advanced/employees/", EmployeeSearchView.as_view(), name="search-advanced-employees"),
+    path("saved/", SavedSearchListCreateView.as_view(), name="search-saved-list"),
+    path("saved/<int:pk>/", SavedSearchDetailView.as_view(), name="search-saved-detail"),
+    path("saved/<int:pk>/run/", SavedSearchRunView.as_view(), name="search-saved-run"),
+    path("history/", SearchHistoryListView.as_view(), name="search-history-list"),
+    path("history/<int:pk>/", SearchHistoryDeleteView.as_view(), name="search-history-delete"),
+    path("history/clear/", SearchHistoryClearView.as_view(), name="search-history-clear"),
+]

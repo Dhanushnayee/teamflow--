@@ -1,0 +1,8 @@
+{{ notification.title }}
+{% if organization_name %}Organization: {{ organization_name }}
+{% endif %}
+{% if notification.message %}{{ notification.message }}
+{% endif %}
+{{ action_label|default:"Open in TeamFlow" }}: {{ action_url }}
+
+-- TeamFlow

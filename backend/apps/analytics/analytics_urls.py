@@ -1,0 +1,41 @@
+from django.urls import path
+
+from .views import (
+    ActivityAnalyticsView,
+    EmployeeAnalyticsView,
+    EmployeeDetailAnalyticsView,
+    OverviewAnalyticsView,
+    ProjectAnalyticsView,
+    ProjectProgressView,
+    ProjectStatusView,
+    ProjectTrendsView,
+    TaskAnalyticsView,
+    TaskCompletionTrendsView,
+    TaskOverdueView,
+    TaskPriorityView,
+    TaskStatusView,
+    TeamAnalyticsView,
+    TimeTrackingAnalyticsView,
+)
+
+urlpatterns = [
+    path("overview/", OverviewAnalyticsView.as_view(), name="analytics-overview"),
+    path("projects/", ProjectAnalyticsView.as_view(), name="analytics-projects"),
+    path("projects/progress/", ProjectProgressView.as_view(), name="analytics-projects-progress"),
+    path("projects/status/", ProjectStatusView.as_view(), name="analytics-projects-status"),
+    path("projects/trends/", ProjectTrendsView.as_view(), name="analytics-projects-trends"),
+    path("tasks/", TaskAnalyticsView.as_view(), name="analytics-tasks"),
+    path("tasks/status/", TaskStatusView.as_view(), name="analytics-tasks-status"),
+    path("tasks/priority/", TaskPriorityView.as_view(), name="analytics-tasks-priority"),
+    path("tasks/completion-trends/", TaskCompletionTrendsView.as_view(), name="analytics-tasks-trends"),
+    path("tasks/overdue/", TaskOverdueView.as_view(), name="analytics-tasks-overdue"),
+    path("teams/", TeamAnalyticsView.as_view(), name="analytics-teams"),
+    path("teams/performance/", TeamAnalyticsView.as_view(), name="analytics-teams-performance"),
+    path("teams/workload/", TeamAnalyticsView.as_view(), name="analytics-teams-workload"),
+    path("employees/", EmployeeAnalyticsView.as_view(), name="analytics-employees"),
+    path("employees/workload/", EmployeeAnalyticsView.as_view(), name="analytics-employees-workload"),
+    path("employees/<int:pk>/", EmployeeDetailAnalyticsView.as_view(), name="analytics-employee-detail"),
+    path("time-tracking/", TimeTrackingAnalyticsView.as_view(), name="analytics-time-tracking"),
+    path("deadlines/", TimeTrackingAnalyticsView.as_view(), name="analytics-deadlines"),
+    path("activity/", ActivityAnalyticsView.as_view(), name="analytics-activity"),
+]
