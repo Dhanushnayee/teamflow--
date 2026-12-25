@@ -182,6 +182,7 @@ def build_mysql_database_config(
             )
         # mysqlclient accepts `ssl={"ca": ...}` on both libmysqlclient and MariaDB Connector/C.
         # Avoid unconditionally passing MySQL-only `ssl_mode` kwargs that fail on libmariadb.
+        options["ssl_mode"] = ssl_mode 
         options["ssl"] = {"ca": ca_bundle} if ca_bundle else {}
 
     return {
