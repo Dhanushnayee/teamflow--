@@ -9,6 +9,8 @@ from pathlib import Path
 from django.core.management.utils import get_random_secret_key
 from dotenv import load_dotenv
 
+from config.db_config import build_mysql_database_config
+
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
 # Load environment variables from backend/.env if present (never committed)
@@ -93,23 +95,10 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
-# MySQL Database Configuration (credentials strictly from environment variables)
+# MySQL / TiDB Cloud Starter Configuration (credentials strictly from environment variables;
+# verified TLS is enabled automatically for *.tidbcloud.com hosts and port 4000).
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.environ.get("DB_NAME", "teamflow_db"),
-        "USER": os.environ.get("DB_USER", "root"),
-        "PASSWORD": os.environ.get("DB_PASSWORD", ""),
-        "HOST": os.environ.get("DB_HOST", "localhost"),
-        "PORT": os.environ.get("DB_PORT", "3306"),
-        "CONN_MAX_AGE": int(os.environ.get("DB_CONN_MAX_AGE", "60")),
-        "CONN_HEALTH_CHECKS": True,
-        "OPTIONS": {
-            "charset": "utf8mb4",
-            "connect_timeout": int(os.environ.get("DB_CONNECT_TIMEOUT", "10")),
-            "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-        },
-    }
+    "default": build_mysql_database_config(os.environ),
 }
 
 # Password validation

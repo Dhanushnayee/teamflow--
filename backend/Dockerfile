@@ -23,6 +23,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     default-libmysqlclient-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*

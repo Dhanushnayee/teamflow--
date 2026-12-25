@@ -1,8 +1,8 @@
 # Render Blueprint for TeamFlow
 # IMPORTANT:
-# 1. Render does NOT offer a native managed MySQL database. Provision an external managed
-#    MySQL 8.0 instance (e.g., AWS RDS MySQL, PlanetScale/Aiven/DigitalOcean/Railway MySQL)
-#    and provide DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD securely in Render dashboard.
+# 1. Render does NOT offer a native managed MySQL database. Use TiDB Cloud Starter
+#    (e.g., gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000) or another managed MySQL 8.0
+#    instance and provide DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD securely in Render dashboard.
 # 2. Render filesystem is ephemeral. For production uploads (Phase 15 documents, avatars,
 #    chat attachments), mount a persistent disk or configure external S3-compatible object storage.
 # 3. Demo Account is ENABLED by default in both development and production via
@@ -35,7 +35,7 @@ services:
       - key: CSRF_TRUSTED_ORIGINS
         sync: false
       - key: DB_NAME
-        sync: false
+        value: teamflow_db
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD
@@ -43,7 +43,19 @@ services:
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        value: "3306"
+        value: "4000"
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      - key: DB_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DB_CONN_MAX_AGE
+        value: "60"
+      - key: DB_CONNECT_TIMEOUT
+        value: "10"
+      - key: DB_READ_TIMEOUT
+        value: "30"
+      - key: DB_WRITE_TIMEOUT
+        value: "30"
       - key: REDIS_URL
         fromService:
           type: redis
@@ -99,7 +111,7 @@ services:
       - key: DJANGO_ALLOWED_HOSTS
         sync: false
       - key: DB_NAME
-        sync: false
+        value: teamflow_db
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD
@@ -107,7 +119,19 @@ services:
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        value: "3306"
+        value: "4000"
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      - key: DB_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DB_CONN_MAX_AGE
+        value: "60"
+      - key: DB_CONNECT_TIMEOUT
+        value: "10"
+      - key: DB_READ_TIMEOUT
+        value: "30"
+      - key: DB_WRITE_TIMEOUT
+        value: "30"
       - key: REDIS_URL
         fromService:
           type: redis
@@ -155,7 +179,7 @@ services:
       - key: DJANGO_ALLOWED_HOSTS
         sync: false
       - key: DB_NAME
-        sync: false
+        value: teamflow_db
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD
@@ -163,7 +187,19 @@ services:
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        value: "3306"
+        value: "4000"
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      - key: DB_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DB_CONN_MAX_AGE
+        value: "60"
+      - key: DB_CONNECT_TIMEOUT
+        value: "10"
+      - key: DB_READ_TIMEOUT
+        value: "30"
+      - key: DB_WRITE_TIMEOUT
+        value: "30"
       - key: REDIS_URL
         fromService:
           type: redis
