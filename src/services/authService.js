@@ -38,7 +38,7 @@ export const authClient = axios.create({
  * Single-flight refresh call using the HttpOnly refresh cookie.
  * Prevents duplicate concurrent refresh rotations and infinite loops.
  */
-export async function refreshAccessToken() {
+export async function refreshAccessToken({ silent = false } = {}) {
   if (refreshPromise) return refreshPromise;
   refreshPromise = authClient
     .post('/auth/refresh/', {})
@@ -49,7 +49,7 @@ export async function refreshAccessToken() {
     })
     .catch((err) => {
       clearAccessToken();
-      if (onSessionExpiredCallback) onSessionExpiredCallback();
+      if (!silent && onSessionExpiredCallback) onSessionExpiredCallback();
       throw err;
     })
     .finally(() => {

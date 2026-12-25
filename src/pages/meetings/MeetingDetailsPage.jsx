@@ -10,6 +10,7 @@ import {
   MapPin,
   Users,
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { useOrganization } from '../../context/OrganizationContext.jsx';
 import {
   extractApiErrorMessage,
@@ -37,7 +38,9 @@ import ParticipantResponse from '../../components/meetings/ParticipantResponse.j
 
 export default function MeetingDetailsPage() {
   const { meetingId } = useParams();
+  const { user } = useAuth();
   const { activeOrgId, showToast } = useOrganization();
+  const actorId = user?.membership_id || DEMO_ACTOR_ID;
   const [meeting, setMeeting] = useState(null);
   const [metadata, setMetadata] = useState(null);
   const [agendaCount, setAgendaCount] = useState(0);
@@ -117,7 +120,11 @@ export default function MeetingDetailsPage() {
   useEffect(() => {
     if (!meetingId || typeof window === 'undefined') return undefined;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws/meetings/${meetingId}?actor_id=${DEMO_ACTOR_ID}`;
+    const configuredWsBase = import.meta.env?.VITE_WS_BASE_URL?.trim();
+    const wsBase = configuredWsBase
+      ? configuredWsBase.replace(/\/+$/, '')
+      : `${protocol}//${window.location.host}`;
+    const wsUrl = `${wsBase}/ws/meetings/${meetingId}?actor_id=${encodeURIComponent(actorId)}`;
     let socket;
     try {
       socket = new WebSocket(wsUrl);
@@ -146,7 +153,7 @@ export default function MeetingDetailsPage() {
         // Ignore close errors
       }
     };
-  }, [meetingId, loadData]);
+  }, [meetingId, actorId, loadData]);
 
   async function handleSaveMetadata(payload) {
     const updated = await updateMeetingMetadata(meetingId, payload);

@@ -1,9 +1,4 @@
-"""Production Django settings for TeamFlow (MySQL + Redis + Daphne + Celery).
-
-Deployment blocker reminder:
-Login, Signup, and final session/JWT authentication are reserved for Phase 20.
-Do NOT expose unauthenticated production traffic until Phase 20 is implemented.
-"""
+"""Production Django settings for TeamFlow (TiDB Cloud/MySQL + Redis + Daphne + Celery)."""
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -44,21 +39,51 @@ if (
     )
 SECRET_KEY = _raw_secret
 
-# Enforce explicit ALLOWED_HOSTS (no wildcard)
+# Enforce explicit ALLOWED_HOSTS (no wildcard). Append RENDER_EXTERNAL_HOSTNAME when deployed on Render.
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
     if host.strip()
 ]
+_render_host = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if _render_host and _render_host not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(_render_host)
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
     raise ImproperlyConfigured(
         "DJANGO_ALLOWED_HOSTS must list explicit hostnames (no wildcard '*') in production."
+    )
+
+# Disallow silent localhost fallbacks for database or Redis in production
+_db_host = os.environ.get("DB_HOST", "").strip().lower()
+if not _db_host or _db_host in {"localhost", "127.0.0.1", "::1"}:
+    raise ImproperlyConfigured(
+        "DB_HOST must be set to your TiDB Cloud Starter / managed MySQL host in production "
+        "(silent fallback to localhost is disallowed)."
+    )
+
+_redis_url = os.environ.get("REDIS_URL", "").strip()
+_redis_host = os.environ.get("REDIS_HOST", "").strip().lower()
+if not _redis_url and (not _redis_host or _redis_host in {"localhost", "127.0.0.1", "::1"}):
+    raise ImproperlyConfigured(
+        "REDIS_URL (or a non-localhost REDIS_HOST) must be configured in production "
+        "(silent fallback to localhost Redis is disallowed)."
+    )
+if _redis_url and any(
+    local in _redis_url.lower() for local in ("://localhost", "://127.0.0.1", "://[::1]")
+):
+    raise ImproperlyConfigured(
+        "REDIS_URL must not point to localhost in production."
     )
 
 # Disallow wildcard CORS origins
 CORS_ALLOW_ALL_ORIGINS = False
 if "*" in CORS_ALLOWED_ORIGINS:  # noqa: F405
     raise ImproperlyConfigured("CORS_ALLOWED_ORIGINS must not contain '*' in production.")
+
+if _render_host:
+    _render_origin = f"https://{_render_host}"
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:  # noqa: F405
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)  # noqa: F405
 
 # Trusted reverse proxy HTTPS header (Render / load balancer)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

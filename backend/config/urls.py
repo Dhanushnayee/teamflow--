@@ -1,7 +1,8 @@
 """URL configuration for TeamFlow API."""
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 
+from apps.health.spa_views import api_not_found, serve_spa
 from apps.preferences.views import OrganizationLogoView, OrganizationSettingsView
 from apps.projects.views import MilestoneDetailView
 
@@ -34,4 +35,8 @@ urlpatterns = [
     path("api/integrations/", include("apps.integrations.urls")),
     path("api/webhooks/", include("apps.integrations.webhook_urls")),
     path("api/whiteboards/", include("apps.whiteboards.urls")),
+    # Return JSON 404 for unknown API paths (never HTML)
+    re_path(r"^api/(?P<path>.*)$", api_not_found),
+    # Serve built React SPA assets & client-side routes on single-service deployments
+    re_path(r"^(?P<path>.*)$", serve_spa),
 ]

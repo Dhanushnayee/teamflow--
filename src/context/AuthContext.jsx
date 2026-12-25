@@ -49,7 +49,7 @@ export function AuthProvider({ children }) {
       try {
         const [demoRes, refreshRes] = await Promise.allSettled([
           getDemoConfig(),
-          refreshAccessToken(),
+          refreshAccessToken({ silent: true }),
         ]);
         if (!active) return;
         if (demoRes.status === 'fulfilled' && demoRes.value) {

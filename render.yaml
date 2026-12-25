@@ -1,20 +1,22 @@
-# Render Blueprint for TeamFlow
+# Render Blueprint for TeamFlow (Single Web Service + External TiDB Cloud Starter + Redis + Celery)
 # IMPORTANT:
-# 1. Render does NOT offer a native managed MySQL database. Use TiDB Cloud Starter
-#    (e.g., gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000) or another managed MySQL 8.0
-#    instance and provide DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD securely in Render dashboard.
-# 2. Render filesystem is ephemeral. For production uploads (Phase 15 documents, avatars,
-#    chat attachments), mount a persistent disk or configure external S3-compatible object storage.
+# 1. Render does NOT offer a native managed MySQL database. Provision an external managed
+#    TiDB Cloud Starter cluster (MySQL-compatible, e.g., gateway01.ap-southeast-1.prod.aws.tidbcloud.com:4000)
+#    and set DB_HOST, DB_USER, and DB_PASSWORD securely in the Render dashboard. Never commit secrets.
+# 2. Render filesystem is ephemeral. For production uploads (documents, avatars, chat attachments),
+#    mount a persistent disk or configure external S3-compatible object storage.
 # 3. Demo Account is ENABLED by default in both development and production via
 #    backend/entrypoint.sh (runs `migrate --noinput` and idempotent `ensure_demo_accounts` on boot).
 #    Set DEMO_ACCOUNT_ENABLED=false in Render only if you explicitly wish to disable demo login.
+# 4. Primary web service `teamflow` builds root ./Dockerfile to serve BOTH the React frontend
+#    and Django backend (/api/, /admin/, /ws/) on a single origin via Daphne.
 
 services:
-  # Django ASGI Backend (REST API + Django Channels WebSockets)
+  # Single Web Service: React SPA + Django ASGI Backend (REST API + Channels WebSockets)
   - type: web
-    name: teamflow-backend
+    name: teamflow
     runtime: docker
-    rootDir: backend
+    rootDir: .
     dockerfilePath: ./Dockerfile
     plan: starter
     healthCheckPath: /api/health/ready/
@@ -71,9 +73,11 @@ services:
           type: redis
           name: teamflow-redis
           property: connectionString
-      - key: INTEGRATION_ENCRYPTION_KEY
-        sync: false
-      - key: GEMINI_API_KEY
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FALLBACK_PROVIDER
+        value: gmail
+      - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_BACKEND
         value: django.core.mail.backends.smtp.EmailBackend
@@ -87,12 +91,16 @@ services:
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false
+      - key: INTEGRATION_ENCRYPTION_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
       - key: TEAMFLOW_APP_BASE_URL
         sync: false
       - key: SENTRY_DSN
         sync: false
 
-  # Celery Background Worker
+  # Celery Background Worker (separate process required for async emails, reminders, webhooks)
   - type: worker
     name: teamflow-celery-worker
     runtime: docker
@@ -148,6 +156,12 @@ services:
           name: teamflow-redis
           property: connectionString
       - key: INTEGRATION_ENCRYPTION_KEY
+        sync: false
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FALLBACK_PROVIDER
+        value: gmail
+      - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_BACKEND
         value: django.core.mail.backends.smtp.EmailBackend
@@ -215,36 +229,6 @@ services:
           type: redis
           name: teamflow-redis
           property: connectionString
-
-  # React + Vite Frontend (Static Site)
-  - type: web
-    name: teamflow-frontend
-    runtime: static
-    buildCommand: npm install --no-audit --no-fund && npm run build
-    staticPublishPath: ./dist
-    autoDeploy: false
-    envVars:
-      - key: VITE_API_BASE_URL
-        sync: false
-      - key: VITE_WS_BASE_URL
-        sync: false
-    headers:
-      - path: /*
-        name: X-Content-Type-Options
-        value: nosniff
-      - path: /*
-        name: Referrer-Policy
-        value: strict-origin-when-cross-origin
-      - path: /*
-        name: X-Frame-Options
-        value: DENY
-      - path: /assets/*
-        name: Cache-Control
-        value: public, max-age=31536000, immutable
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
 
   # Managed Redis (Channels + Celery broker/result backend)
   - type: redis
