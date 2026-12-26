@@ -151,6 +151,131 @@ class RuntimeModeTests(unittest.TestCase):
         self.assertNotIn("from django.conf import settings", celery_text)
         self.assertIn("is_celery_beat_enabled(None, os.environ)", celery_text)
 
+    def test_all_backend_internal_imports_resolve(self):
+        import ast
+
+        backend_root = REPO_ROOT / "backend"
+        module_exports = {}
+        trees = {}
+
+        def to_module_name(path: Path) -> str:
+            parts = list(path.relative_to(backend_root).parts)
+            if parts[-1] == "__init__.py":
+                parts = parts[:-1]
+            else:
+                parts[-1] = parts[-1][:-3]
+            return ".".join(parts)
+
+        for path in sorted(backend_root.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+            mod = to_module_name(path)
+            trees[mod] = (path, tree)
+            exports = set()
+            for node in tree.body:
+                if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                    exports.add(node.name)
+                elif isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            exports.add(target.id)
+                elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                    exports.add(node.target.id)
+                elif isinstance(node, ast.ImportFrom):
+                    for alias in node.names:
+                        exports.add("__STAR__" if alias.name == "*" else (alias.asname or alias.name))
+                elif isinstance(node, ast.Import):
+                    for alias in node.names:
+                        exports.add(alias.asname or alias.name.split(".")[0])
+            module_exports[mod] = exports
+
+        def resolve_module(cur_mod: str, is_pkg: bool, level: int, module):
+            if level == 0:
+                return module
+            parts = cur_mod.split(".") if is_pkg else cur_mod.split(".")[:-1]
+            up = level - 1
+            if up > len(parts):
+                return None
+            base = parts[: len(parts) - up] if up else parts
+            return ".".join(base + module.split(".")) if module else ".".join(base)
+
+        bad_imports = []
+        for mod, (path, tree) in sorted(trees.items()):
+            is_pkg = path.name == "__init__.py"
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.ImportFrom):
+                    continue
+                target_mod = resolve_module(mod, is_pkg, node.level, node.module)
+                if not target_mod:
+                    continue
+                if target_mod in module_exports:
+                    exports = module_exports[target_mod]
+                    if "__STAR__" in exports:
+                        continue
+                    for alias in node.names:
+                        if alias.name == "*":
+                            continue
+                        if alias.name not in exports and f"{target_mod}.{alias.name}" not in module_exports:
+                            bad_imports.append(
+                                f"{path.relative_to(REPO_ROOT)}:{node.lineno}: from {target_mod} import {alias.name}"
+                            )
+                elif target_mod.startswith(("apps.", "config.")):
+                    bad_imports.append(
+                        f"{path.relative_to(REPO_ROOT)}:{node.lineno}: missing module {target_mod}"
+                    )
+
+        self.assertEqual(bad_imports, [], f"Invalid internal backend imports found: {bad_imports}")
+
+    def test_membership_queries_use_organization_membership_field(self):
+        import ast
+
+        backend_root = REPO_ROOT / "backend"
+        valid_fields = {
+            "ProjectMembership": {
+                "id",
+                "project",
+                "project_id",
+                "organization_membership",
+                "organization_membership_id",
+                "role",
+                "joined_at",
+                "created_at",
+            },
+            "TeamMembership": {
+                "id",
+                "team",
+                "team_id",
+                "organization_membership",
+                "organization_membership_id",
+                "role",
+                "joined_at",
+                "created_at",
+            },
+        }
+        bad_queries = []
+        for path in sorted(backend_root.rglob("*.py")):
+            if "__pycache__" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                    if (
+                        isinstance(node.func.value, ast.Attribute)
+                        and node.func.value.attr == "objects"
+                        and isinstance(node.func.value.value, ast.Name)
+                        and node.func.value.value.id in valid_fields
+                    ):
+                        model = node.func.value.value.id
+                        for kw in node.keywords:
+                            if kw.arg and kw.arg != "defaults":
+                                base = kw.arg.split("__")[0]
+                                if base not in valid_fields[model]:
+                                    bad_queries.append(
+                                        f"{path.relative_to(REPO_ROOT)}:{node.lineno}: {model}.{node.func.attr}({kw.arg}=...)"
+                                    )
+        self.assertEqual(bad_queries, [], f"Invalid membership query kwargs: {bad_queries}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.organizations.models import OrganizationMembership
-from apps.projects.models import ProjectMember
+from apps.projects.models import ProjectMembership
 from apps.teams.models import TeamMembership
 
 from .models import (
@@ -81,8 +81,8 @@ def _accessible_boards_qs(membership):
     ).select_related("owner", "team", "project")
     if membership.role in ADMIN_ROLES:
         return base.annotate(object_count=Count("objects"))
-    team_ids = list(TeamMembership.objects.filter(member=membership).values_list("team_id", flat=True))
-    project_ids = list(ProjectMember.objects.filter(employee=membership).values_list("project_id", flat=True))
+    team_ids = list(TeamMembership.objects.filter(organization_membership=membership).values_list("team_id", flat=True))
+    project_ids = list(ProjectMembership.objects.filter(organization_membership=membership).values_list("project_id", flat=True))
     collab_ids = list(WhiteboardCollaborator.objects.filter(member=membership).values_list("board_id", flat=True))
     return (
         base.filter(

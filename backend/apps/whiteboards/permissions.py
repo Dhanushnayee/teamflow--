@@ -1,7 +1,7 @@
 """Server-enforced access control for whiteboards (owner/editor/viewer + org/team/project)."""
 from apps.organizations.models import MembershipStatus, OrganizationMembership
 from apps.teams.models import TeamMembership
-from apps.projects.models import ProjectMember
+from apps.projects.models import ProjectMembership
 
 from .models import WhiteboardCollaborator, WhiteboardRole, WhiteboardVisibility
 
@@ -41,11 +41,11 @@ def get_board_access_role(board, membership):
         return WhiteboardRole.EDITOR
 
     if board.visibility == WhiteboardVisibility.TEAM and board.team_id:
-        if TeamMembership.objects.filter(team_id=board.team_id, member=membership).exists():
+        if TeamMembership.objects.filter(team_id=board.team_id, organization_membership=membership).exists():
             return WhiteboardRole.EDITOR
 
     if board.visibility == WhiteboardVisibility.PROJECT and board.project_id:
-        if ProjectMember.objects.filter(project_id=board.project_id, employee=membership).exists():
+        if ProjectMembership.objects.filter(project_id=board.project_id, organization_membership=membership).exists():
             return WhiteboardRole.EDITOR
 
     return None
