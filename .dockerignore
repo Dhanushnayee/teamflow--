@@ -7,7 +7,6 @@ data/
 .git
 .gitignore
 .github/
-backend/
 coverage/
 *.log
 .playwright-cli/
