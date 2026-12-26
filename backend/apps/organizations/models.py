@@ -103,14 +103,14 @@ class OrganizationMembership(models.Model):
 
     class Meta:
         db_table = "teamflow_organization_memberships"
-        ordering = ["-joined_at", "employee_id"]
+        ordering = ["-joined_at", "employee_code"]
         constraints = [
             models.UniqueConstraint(
                 fields=["organization", "employee"],
                 name="tf_unique_org_employee_user",
             ),
             models.UniqueConstraint(
-                fields=["organization", "employee_id"],
+                fields=["organization", "employee_code"],
                 name="tf_unique_org_employee_code",
             ),
         ]
@@ -126,7 +126,7 @@ class OrganizationMembership(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.employee_id} - {self.organization.name}"
+        return f"{self.employee_code} - {self.organization.name}"
 
 
 class OrganizationActivity(models.Model):
