@@ -91,7 +91,7 @@ def _asset_root() -> Path:
 
 
 def _serialize_board_detail(board: Whiteboard, membership):
-    objects_qs = list(board.objects.all().order_by("z_index", "id"))
+    objects_qs = list(board.board_objects.all().order_by("z_index", "id"))
     data = WhiteboardListSerializer(board).data
     data["object_count"] = len(objects_qs)
     data["my_role"] = get_board_access_role(board, membership)
@@ -109,7 +109,7 @@ def _accessible_boards_qs(membership):
         is_archived=False,
     ).select_related("owner", "owner__employee", "team", "project")
     if membership.role in ADMIN_ROLES:
-        return base.annotate(object_count=Count("objects"))
+        return base.annotate(object_count=Count("board_objects"))
     team_ids = list(TeamMembership.objects.filter(organization_membership=membership).values_list("team_id", flat=True))
     project_ids = list(ProjectMembership.objects.filter(organization_membership=membership).values_list("project_id", flat=True))
     collab_ids = list(WhiteboardCollaborator.objects.filter(member=membership).values_list("board_id", flat=True))
@@ -122,7 +122,7 @@ def _accessible_boards_qs(membership):
             | (Q(visibility=WhiteboardVisibility.PROJECT) & Q(project_id__in=project_ids))
         )
         .distinct()
-        .annotate(object_count=Count("objects"))
+        .annotate(object_count=Count("board_objects"))
     )
 
 
@@ -433,7 +433,7 @@ class WhiteboardDuplicateView(APIView):
                     data=o.data,
                     updated_by=membership,
                 )
-                for o in source.objects.all()
+                for o in source.board_objects.all()
             ]
             WhiteboardObject.objects.bulk_create(objs)
         return Response(_serialize_board_detail(copy, membership), status=status.HTTP_201_CREATED)
@@ -517,7 +517,7 @@ class WhiteboardVersionsView(APIView):
             return Response({"status": "error", "message": "Edit permission required."}, status=403)
         last = board.versions.order_by("-version_number").first()
         next_num = (last.version_number + 1) if last else 1
-        snap = WhiteboardObjectSerializer(board.objects.all().order_by("z_index", "id"), many=True).data
+        snap = WhiteboardObjectSerializer(board.board_objects.all().order_by("z_index", "id"), many=True).data
         version = WhiteboardVersion.objects.create(
             board=board,
             version_number=next_num,
@@ -642,7 +642,7 @@ class WhiteboardExportView(APIView):
         if not can_view_board(board, membership):
             return Response({"status": "error", "message": "Access denied."}, status=403)
         fmt = str(request.query_params.get("format") or "svg").lower()
-        objects = list(board.objects.all().order_by("z_index", "id"))
+        objects = list(board.board_objects.all().order_by("z_index", "id"))
         safe_slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", board.title.lower()).strip("-") or "whiteboard"
 
         if fmt == "svg":

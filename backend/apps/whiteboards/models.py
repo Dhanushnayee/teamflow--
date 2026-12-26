@@ -113,7 +113,7 @@ class WhiteboardObject(models.Model):
     board = models.ForeignKey(
         Whiteboard,
         on_delete=models.CASCADE,
-        related_name="objects",
+        related_name="board_objects",
     )
     object_id = models.CharField(max_length=64, db_index=True)
     object_type = models.CharField(max_length=32, db_index=True)

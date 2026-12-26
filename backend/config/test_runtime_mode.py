@@ -832,6 +832,69 @@ class RuntimeModeTests(unittest.TestCase):
         self.assertIn("PROVIDER_CATEGORIES", int_views)
         self.assertIn("class WebhookRotateSecretView", int_views)
 
+    def test_no_related_name_shadows_django_manager(self):
+        import ast
+
+        reserved_names = {"objects", "_default_manager", "_base_manager"}
+        bad = []
+        for path in sorted((REPO_ROOT / "backend" / "apps").glob("*/models.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                for kw in node.keywords:
+                    if (
+                        kw.arg == "related_name"
+                        and isinstance(kw.value, ast.Constant)
+                        and kw.value.value in reserved_names
+                    ):
+                        bad.append(
+                            f"{path.relative_to(REPO_ROOT)}:{node.lineno}: related_name={kw.value.value!r}"
+                        )
+        self.assertEqual(
+            bad,
+            [],
+            f"related_name shadows Django model manager/descriptor: {bad}",
+        )
+
+    def test_whiteboard_reverse_relation_fix_and_state_only_migration(self):
+        wb_models = (REPO_ROOT / "backend" / "apps" / "whiteboards" / "models.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('related_name="board_objects"', wb_models)
+        self.assertNotIn('related_name="objects"', wb_models)
+
+        wb_views = (REPO_ROOT / "backend" / "apps" / "whiteboards" / "views.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("Whiteboard.objects.filter(", wb_views)
+        self.assertIn("Whiteboard.objects.create(", wb_views)
+        self.assertIn("board.board_objects.all()", wb_views)
+        self.assertIn("source.board_objects.all()", wb_views)
+        self.assertIn('Count("board_objects")', wb_views)
+        self.assertIn('data["objects"] = WhiteboardObjectSerializer(', wb_views)
+        import re
+
+        self.assertIsNone(re.search(r"\bboard\.objects\.", wb_views))
+        self.assertIsNone(re.search(r"\bsource\.objects\.", wb_views))
+        self.assertNotIn('Count("objects")', wb_views)
+
+        mig_path = (
+            REPO_ROOT
+            / "backend"
+            / "apps"
+            / "whiteboards"
+            / "migrations"
+            / "0002_whiteboardobject_related_name.py"
+        )
+        mig_src = mig_path.read_text(encoding="utf-8")
+        self.assertIn('("whiteboards", "0001_initial")', mig_src)
+        self.assertIn("SeparateDatabaseAndState", mig_src)
+        self.assertIn("database_operations=[]", mig_src)
+        self.assertIn('related_name="board_objects"', mig_src)
+        self.assertNotIn("DeleteModel", mig_src)
+        self.assertNotIn("RemoveField", mig_src)
+
 
 if __name__ == "__main__":
     unittest.main()
