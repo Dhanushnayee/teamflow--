@@ -500,6 +500,17 @@ class WhiteboardAssetsView(APIView):
             return Response({"status": "error", "message": "Only PNG, JPEG, WEBP, and GIF images are allowed."}, status=400)
         if upload.size > MAX_ASSET_BYTES:
             return Response({"status": "error", "message": "Image exceeds 5 MB limit."}, status=400)
+        from apps.files.storage import EPHEMERAL_UPLOAD_ERROR_MESSAGE, is_ephemeral_upload_blocked
+
+        if is_ephemeral_upload_blocked():
+            return Response(
+                {
+                    "status": "error",
+                    "message": EPHEMERAL_UPLOAD_ERROR_MESSAGE,
+                    "code": "ephemeral_storage_disabled",
+                },
+                status=503,
+            )
         ext = ALLOWED_ASSET_TYPES[upload.content_type]
         stored_name = f"{board.id}_{uuid.uuid4().hex}{ext}"
         root = _asset_root()

@@ -47,18 +47,40 @@ def _check_redis() -> dict:
 
 
 def _check_celery() -> dict:
+    free_tier = bool(getattr(settings, "TEAMFLOW_FREE_TIER", False))
+    beat_enabled = bool(getattr(settings, "CELERY_BEAT_ENABLED", True))
     if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
-        return {"status": "ok", "mode": "eager"}
+        return {
+            "status": "ok",
+            "mode": "eager",
+            "free_tier": free_tier,
+            "beat_enabled": beat_enabled,
+        }
     if os.environ.get("HEALTH_CHECK_CELERY_PING", "False").strip().lower() != "true":
-        return {"status": "configured", "mode": "async"}
+        return {
+            "status": "configured",
+            "mode": "async",
+            "free_tier": free_tier,
+            "beat_enabled": beat_enabled,
+        }
     try:
         from config.celery import app as celery_app
 
         replies = celery_app.control.inspect(timeout=1.5).ping() or {}
-        return {"status": "ok" if replies else "unavailable", "workers": len(replies)}
+        return {
+            "status": "ok" if replies else "unavailable",
+            "workers": len(replies),
+            "free_tier": free_tier,
+            "beat_enabled": beat_enabled,
+        }
     except Exception:
         logger.warning("Readiness check: Celery worker ping failed.")
-        return {"status": "unavailable", "workers": 0}
+        return {
+            "status": "unavailable",
+            "workers": 0,
+            "free_tier": free_tier,
+            "beat_enabled": beat_enabled,
+        }
 
 
 @api_view(["GET"])
@@ -99,16 +121,26 @@ def readiness_check(request):
     redis_status = _check_redis()
     celery_status = _check_celery()
 
+    storage_is_ephemeral = bool(getattr(settings, "STORAGE_IS_EPHEMERAL", False))
+    allow_ephemeral = bool(getattr(settings, "ALLOW_EPHEMERAL_UPLOADS", True))
+    storage_status = {
+        "status": "ephemeral" if storage_is_ephemeral else "persistent",
+        "persistent_uploads_enabled": (not storage_is_ephemeral),
+        "ephemeral_uploads_allowed": allow_ephemeral,
+    }
+
     all_ready = db_status["status"] == "ok" and redis_status["status"] == "ok"
     http_code = status.HTTP_200_OK if all_ready else status.HTTP_503_SERVICE_UNAVAILABLE
     return Response(
         {
             "status": "ready" if all_ready else "degraded",
             "environment": getattr(settings, "TEAMFLOW_ENV", "unknown"),
+            "free_tier": bool(getattr(settings, "TEAMFLOW_FREE_TIER", False)),
             "checks": {
                 "database": db_status,
                 "redis": redis_status,
                 "celery": celery_status,
+                "storage": storage_status,
             },
         },
         status=http_code,

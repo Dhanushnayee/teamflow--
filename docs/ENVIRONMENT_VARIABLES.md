@@ -36,7 +36,10 @@
 | `REDIS_HOST` / `REDIS_PORT` | Fallback if no `REDIS_URL` | `127.0.0.1` / `6379` | Used only when `REDIS_URL` is omitted (not allowed as localhost in prod). |
 | `CELERY_BROKER_URL` | Yes | *(from `teamflow-redis`)* | Celery broker URL. |
 | `CELERY_RESULT_BACKEND` | Yes | *(from `teamflow-redis`)* | Celery result backend URL. |
-| `CELERY_TASK_ALWAYS_EAGER` | No | `False` | Keep `False` in production. |
+| `CELERY_TASK_ALWAYS_EAGER` | No | `False` (`True` in free tier) | Runs Celery tasks synchronously in-process when `True`. |
+| `TEAMFLOW_FREE_TIER` | Free tier only | `false` | Enables zero-cost strategy (eager Celery, no Beat, no Gmail fallback, ephemeral upload guard). |
+| `CELERY_BEAT_ENABLED` | No | `true` (`false` in free tier) | Disables periodic `beat_schedule` when `false`. |
+| `ALLOW_EPHEMERAL_UPLOADS` | No | `true` (`false` in free tier) | Blocks permanent disk uploads on Render Free Tier unless external S3/R2 storage is configured. |
 | `RUN_DB_INIT` | No | auto | Set to `false` to skip `migrate` + `ensure_demo_accounts` in `entrypoint.sh`. |
 
 ## 4. Authentication, Demo Mode & OTP

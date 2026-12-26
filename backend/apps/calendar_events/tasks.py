@@ -51,6 +51,12 @@ def send_single_reminder(self, reminder_id):
             }
     except Exception as exc:
         logger.exception("Failed dispatching reminder #%s", reminder_id)
+        from django.conf import settings
+
+        if bool(getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False)) or bool(
+            getattr(self.request, "is_eager", False)
+        ):
+            return {"status": "retryable_failed", "reminder_id": reminder_id}
         raise self.retry(exc=exc)
 
 

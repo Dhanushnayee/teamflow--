@@ -1,0 +1,110 @@
+# Zero-Cost (₹0/month) Render Blueprint for TeamFlow
+# Architecture:
+# 1. ONE Render Free Docker Web Service (`teamflow`) serving React SPA + Django ASGI/Channels
+# 2. ONE Render Free Key Value instance (`teamflow-redis`, Valkey/Redis-compatible, internal-only)
+# 3. External managed TiDB Cloud Starter database (`teamflow_db`, port 4000, mandatory verified TLS)
+# 4. NO paid Background Workers, NO paid Celery Beat, NO paid persistent disk
+#
+# Execution strategy (`TEAMFLOW_FREE_TIER=true`):
+# - Celery tasks execute synchronously in-process (CELERY_TASK_ALWAYS_EAGER=true).
+# - Celery Beat periodic schedules are disabled (CELERY_BEAT_ENABLED=false).
+# - Resend API handles transactional email; Gmail SMTP fallback is disabled.
+# - Permanent uploads to the ephemeral filesystem are blocked unless external object storage is added.
+#
+# For the normal paid production Blueprint with dedicated workers & beat, see `render.yaml`.
+# NEVER commit secrets to Git; supply all `sync: false` values in the Render Dashboard.
+
+services:
+  # Single Free Web Service: React SPA + Django ASGI Backend (REST API + Channels WebSockets)
+  - type: web
+    name: teamflow
+    runtime: docker
+    rootDir: .
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health/ready/
+    autoDeploy: false
+    envVars:
+      - key: DJANGO_ENV
+        value: production
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: TEAMFLOW_FREE_TIER
+        value: "true"
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "true"
+      - key: CELERY_BEAT_ENABLED
+        value: "false"
+      - key: ALLOW_EPHEMERAL_UPLOADS
+        value: "false"
+      - key: DEMO_ACCOUNT_ENABLED
+        value: "true"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: DB_NAME
+        value: teamflow_db
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      - key: DB_SSL_CA
+        value: /etc/ssl/certs/ca-certificates.crt
+      - key: DB_CONN_MAX_AGE
+        value: "60"
+      - key: DB_CONNECT_TIMEOUT
+        value: "10"
+      - key: DB_READ_TIMEOUT
+        value: "30"
+      - key: DB_WRITE_TIMEOUT
+        value: "30"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: teamflow-redis
+          property: connectionString
+      - key: CELERY_BROKER_URL
+        fromService:
+          type: keyvalue
+          name: teamflow-redis
+          property: connectionString
+      - key: CELERY_RESULT_BACKEND
+        fromService:
+          type: keyvalue
+          name: teamflow-redis
+          property: connectionString
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: EMAIL_FALLBACK_PROVIDER
+        value: ""
+      - key: RESEND_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: INTEGRATION_ENCRYPTION_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: TEAMFLOW_APP_BASE_URL
+        sync: false
+      - key: SENTRY_DSN
+        sync: false
+
+  # Free Key Value (Valkey / Redis-compatible) for Django Channels WebSockets
+  # Note: Free Key Value instances have no disk persistence and are strictly internal (`ipAllowList: []`).
+  - type: keyvalue
+    name: teamflow-redis
+    plan: free
+    maxmemoryPolicy: allkeys-lru
+    ipAllowList: []

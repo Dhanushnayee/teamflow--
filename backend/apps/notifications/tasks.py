@@ -64,6 +64,10 @@ def send_email_task(self, delivery_id, *, text_body="", html_body="", reply_to="
     if result.get("success"):
         return "duplicate_prevented" if result.get("duplicate_prevented") else "sent"
     if result.get("retryable"):
+        if bool(getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False)) or bool(
+            getattr(self.request, "is_eager", False)
+        ):
+            return "retryable_failed"
         base = int(getattr(settings, "EMAIL_BACKOFF_BASE_SECONDS", 30))
         cap = int(getattr(settings, "EMAIL_BACKOFF_MAX_SECONDS", 600))
         countdown = compute_backoff_seconds(self.request.retries + 1, base=base, cap=cap)
@@ -140,6 +144,10 @@ def send_notification_email(self, notification_id):
         error_message=str(result.get("error_message") or "")[:1000],
     )
     if result.get("retryable"):
+        if bool(getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False)) or bool(
+            getattr(self.request, "is_eager", False)
+        ):
+            return "retryable_failed"
         base = int(getattr(settings, "EMAIL_BACKOFF_BASE_SECONDS", 30))
         cap = int(getattr(settings, "EMAIL_BACKOFF_MAX_SECONDS", 600))
         countdown = compute_backoff_seconds(self.request.retries + 1, base=base, cap=cap)

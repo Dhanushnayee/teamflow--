@@ -455,6 +455,25 @@ class EmailServiceManager:
         if template_name and (not rendered_text or not rendered_html):
             rendered_text, rendered_html = self.render_templates(template_name, context or {})
 
+        if bool(self._get_setting("CELERY_TASK_ALWAYS_EAGER", False)):
+            res = self.send_email(
+                recipient_email=safe_to,
+                email_type=email_type,
+                subject=safe_subject,
+                text_body=rendered_text,
+                html_body=rendered_html,
+                idempotency_key=clean_key,
+                reply_to=reply_to,
+                skip_rate_limit=bool(skip_rate_limit),
+                existing_delivery=delivery,
+            )
+            return {
+                "queued": False,
+                "sync_eager": True,
+                "delivery_id": delivery.id,
+                **res,
+            }
+
         try:
             from apps.notifications.tasks import send_email_task
 

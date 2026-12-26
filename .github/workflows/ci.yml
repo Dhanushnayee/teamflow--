@@ -25,7 +25,7 @@ jobs:
           node-version: "22"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Lint / Typecheck
         run: npm run lint
@@ -36,9 +36,8 @@ jobs:
       - name: Production Vite build
         run: npm run build
 
-      - name: Dependency audit (informational until lockfile pin)
-        run: |
-          if [ -f package-lock.json ]; then npm audit --audit-level=high || true; fi
+      - name: Dependency audit (informational)
+        run: npm audit --audit-level=high || true
 
   backend:
     name: Backend (Django Checks, Migrations, MySQL Tests)

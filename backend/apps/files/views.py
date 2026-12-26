@@ -27,8 +27,10 @@ from .serializers import (
     ManagedFileSerializer,
 )
 from .storage import (
+    EPHEMERAL_UPLOAD_ERROR_MESSAGE,
     generate_safe_storage_name,
     get_private_storage,
+    is_ephemeral_upload_blocked,
     resolve_confined_path,
     validate_uploaded_file_content,
 )
@@ -268,6 +270,12 @@ class ManagedFileListCreateView(APIView):
         if actor.organization_id != org_id:
             return Response({"message": "Cross-organization upload denied."}, status=status.HTTP_403_FORBIDDEN)
 
+        if is_ephemeral_upload_blocked():
+            return Response(
+                {"message": EPHEMERAL_UPLOAD_ERROR_MESSAGE, "code": "ephemeral_storage_disabled"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         storage = get_private_storage()
         saved_name = storage.save(stored_name, upload)
         display_name = (request.data.get("name") or meta["clean_name"]).strip()[:220]
@@ -383,6 +391,11 @@ class FileVersionListCreateView(APIView):
             stored_name = generate_safe_storage_name(meta["clean_name"])
         except DjangoValidationError as exc:
             return Response({"message": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+        if is_ephemeral_upload_blocked():
+            return Response(
+                {"message": EPHEMERAL_UPLOAD_ERROR_MESSAGE, "code": "ephemeral_storage_disabled"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         storage = get_private_storage()
         saved_name = storage.save(stored_name, upload)
         next_ver = record.current_version + 1

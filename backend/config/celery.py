@@ -1,16 +1,18 @@
-"""Celery application configuration for TeamFlow scheduled reminders."""
+"""Celery application configuration for TeamFlow scheduled reminders.
+
+In zero-cost mode (`TEAMFLOW_FREE_TIER=true` / `CELERY_BEAT_ENABLED=False`),
+periodic Beat schedules are disabled while tasks execute synchronously in-process.
+"""
 import os
 
 from celery import Celery
+from django.conf import settings
+
+from config.runtime_mode import is_celery_beat_enabled
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
-app = Celery("teamflow")
-app.config_from_object("django.conf:settings", namespace="CELERY")
-app.autodiscover_tasks()
-
-# Periodic beat schedule for checking due event reminders
-app.conf.beat_schedule = {
+DEFAULT_BEAT_SCHEDULE = {
     "dispatch-due-event-reminders": {
         "task": "apps.calendar_events.tasks.dispatch_due_reminders",
         "schedule": 60.0,  # every 60 seconds
@@ -36,3 +38,14 @@ app.conf.beat_schedule = {
         "schedule": 900.0,  # every 15 minutes
     },
 }
+
+app = Celery("teamflow")
+app.config_from_object("django.conf:settings", namespace="CELERY")
+app.autodiscover_tasks()
+
+# Periodic beat schedule is enabled only when CELERY_BEAT_ENABLED is True
+# (automatically disabled in TEAMFLOW_FREE_TIER=true zero-cost deployments).
+if is_celery_beat_enabled(settings, os.environ):
+    app.conf.beat_schedule = dict(DEFAULT_BEAT_SCHEDULE)
+else:
+    app.conf.beat_schedule = {}

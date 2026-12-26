@@ -10,6 +10,7 @@ from django.core.management.utils import get_random_secret_key
 from dotenv import load_dotenv
 
 from config.db_config import build_mysql_database_config
+from config.runtime_mode import resolve_runtime_execution_config
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -266,6 +267,12 @@ CHAT_MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024  # 5 MB
 CHAT_DEFAULT_PAGE_SIZE = 30
 CHAT_MAX_PAGE_SIZE = 100
 
+# Runtime execution profile (supports explicit TEAMFLOW_FREE_TIER=true zero-cost mode)
+_RUNTIME_MODE = resolve_runtime_execution_config(os.environ)
+TEAMFLOW_FREE_TIER = _RUNTIME_MODE["free_tier"]
+STORAGE_IS_EPHEMERAL = _RUNTIME_MODE["storage_is_ephemeral"]
+ALLOW_EPHEMERAL_UPLOADS = _RUNTIME_MODE["allow_ephemeral_uploads"]
+
 # Phase 9: Celery & Redis scheduled reminders
 CELERY_BROKER_URL = os.environ.get(
     "CELERY_BROKER_URL", REDIS_URL or f"redis://{REDIS_HOST}:{REDIS_PORT}/1"
@@ -277,22 +284,19 @@ CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
-CELERY_TASK_ALWAYS_EAGER = (
-    os.environ.get("CELERY_TASK_ALWAYS_EAGER", "False").strip().lower() == "true"
-)
+CELERY_TASK_ALWAYS_EAGER = _RUNTIME_MODE["celery_task_always_eager"]
+CELERY_TASK_EAGER_PROPAGATES = _RUNTIME_MODE["celery_task_eager_propagates"]
+CELERY_BEAT_ENABLED = _RUNTIME_MODE["celery_beat_enabled"]
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
 
-# Phase 10 + Dual Email Provider Architecture (Resend primary, Gmail SMTP fallback)
+# Phase 10 + Dual Email Provider Architecture (Resend primary; Gmail SMTP fallback disabled in free mode)
 EMAIL_BACKEND = os.environ.get(
     "EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend"
 )
-EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "resend").strip().lower() or "resend"
-EMAIL_FALLBACK_PROVIDER = os.environ.get(
-    "EMAIL_FALLBACK_PROVIDER",
-    "gmail" if EMAIL_PROVIDER == "resend" else "resend",
-).strip().lower()
+EMAIL_PROVIDER = _RUNTIME_MODE["email_provider"]
+EMAIL_FALLBACK_PROVIDER = _RUNTIME_MODE["email_fallback_provider"]
 
 # Resend API (Primary default)
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "").strip()

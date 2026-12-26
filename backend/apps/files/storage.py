@@ -79,6 +79,19 @@ def get_private_storage():
     return FileSystemStorage(location=str(location))
 
 
+EPHEMERAL_UPLOAD_ERROR_MESSAGE = (
+    "Permanent file uploads are disabled on the ephemeral free-tier filesystem. "
+    "Configure external object storage (S3/R2) before storing permanent files."
+)
+
+
+def is_ephemeral_upload_blocked() -> bool:
+    """Return True when running on ephemeral free-tier storage without explicit opt-in."""
+    return bool(getattr(settings, "STORAGE_IS_EPHEMERAL", False)) and not bool(
+        getattr(settings, "ALLOW_EPHEMERAL_UPLOADS", True)
+    )
+
+
 def sanitize_original_filename(filename):
     base = os.path.basename(str(filename or "").replace("\\", "/")).strip()
     base = re.sub(r"[\x00-\x1f\x7f]+", "", base)

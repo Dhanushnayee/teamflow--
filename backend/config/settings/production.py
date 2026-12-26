@@ -107,7 +107,8 @@ CSRF_COOKIE_SECURE = True
 CSRF_COOKIE_HTTPONLY = True
 CSRF_COOKIE_SAMESITE = "Lax"
 
-# Always require Redis channel layer in production (never in-memory)
+# Always require Redis channel layer in production (never in-memory).
+# Compatible with Render Free Key Value (Valkey / Redis-compatible protocol).
 CHANNEL_LAYERS = {
     "default": {
         "BACKEND": "channels_redis.core.RedisChannelLayer",
@@ -116,6 +117,17 @@ CHANNEL_LAYERS = {
         },
     }
 }
+
+# Zero-cost Render Free Tier strategy (TEAMFLOW_FREE_TIER=true).
+# Never bypasses authentication, TLS, CSRF, host, or secret-key enforcement.
+if TEAMFLOW_FREE_TIER:  # noqa: F405
+    CELERY_TASK_ALWAYS_EAGER = True
+    CELERY_TASK_EAGER_PROPAGATES = False
+    CELERY_BEAT_ENABLED = False
+    EMAIL_PROVIDER = "resend"
+    EMAIL_FALLBACK_PROVIDER = ""
+    STORAGE_IS_EPHEMERAL = _RUNTIME_MODE["storage_is_ephemeral"]  # noqa: F405
+    ALLOW_EPHEMERAL_UPLOADS = _RUNTIME_MODE["allow_ephemeral_uploads"]  # noqa: F405
 
 # Structured JSON logging in production
 LOGGING["handlers"]["console"]["formatter"] = "json"  # noqa: F405

@@ -1,5 +1,7 @@
 # TeamFlow — Production Deployment Guide (Single Render Web Service + TiDB Cloud Starter)
 
+> **Zero-Cost (₹0/month) Option:** To deploy without paid Background Workers, Celery Beat, or persistent disks, use [`render.free.yaml`](../render.free.yaml) and [`docs/FREE_TIER_DEPLOYMENT.md`](FREE_TIER_DEPLOYMENT.md). This document covers the standard **paid** Blueprint ([`render.yaml`](../render.yaml)).
+
 TeamFlow deploys as **ONE primary Render Web Service** (`teamflow`) built from the root `Dockerfile`. Daphne serves both the compiled React SPA (`dist/`) and Django (`/api/`, `/admin/`, `/ws/`) from the same origin, with **external managed TiDB Cloud Starter** as the database.
 
 ## 1. Architecture on Render (`render.yaml`)
