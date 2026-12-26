@@ -516,17 +516,288 @@ class RuntimeModeTests(unittest.TestCase):
         self.assertEqual(missing, [], f"Missing Django route registrations: {missing}")
 
     def test_chat_threads_migration_is_additive_and_mysql_safe(self):
-        mig = (
+        import importlib.util
+        import sqlite3
+        import sys
+        import types
+        from unittest import mock
+
+        mig2_path = (
             REPO_ROOT / "backend" / "apps" / "chat" / "migrations" / "0002_message_threads_and_pin.py"
-        ).read_text(encoding="utf-8")
-        self.assertIn('("chat", "0001_initial")', mig)
-        self.assertIn('name="is_pinned"', mig)
-        self.assertIn('name="parent_message"', mig)
-        self.assertIn('name="topic"', mig)
-        self.assertNotIn("DeleteModel", mig)
-        self.assertNotIn("RemoveField", mig)
-        self.assertNotIn("condition=", mig)
-        self.assertNotIn("expressions", mig)
+        )
+        mig3_path = (
+            REPO_ROOT
+            / "backend"
+            / "apps"
+            / "chat"
+            / "migrations"
+            / "0003_message_threads_indexes_and_fk.py"
+        )
+        mig2_src = mig2_path.read_text(encoding="utf-8")
+        mig3_src = mig3_path.read_text(encoding="utf-8")
+
+        for src in (mig2_src, mig3_src):
+            self.assertIn("atomic = False", src)
+            self.assertNotIn("DeleteModel", src)
+            self.assertNotIn("RemoveField", src)
+            self.assertNotIn("DROP TABLE", src.upper())
+            self.assertNotIn("condition=", src)
+            self.assertNotIn("expressions", src)
+
+        self.assertIn('("chat", "0001_initial")', mig2_src)
+        self.assertIn('("chat", "0002_message_threads_and_pin")', mig3_src)
+        # 0002 must ONLY add columns — no indexes or FK constraints
+        self.assertNotIn("CREATE INDEX", mig2_src)
+        self.assertNotIn("FOREIGN KEY", mig2_src)
+        self.assertIn("db_constraint=False", mig2_src)
+        self.assertIn("db_index=False", mig2_src)
+        # 0003 restores full Django state matching backend/apps/chat/models.py
+        self.assertIn('name="is_pinned"', mig3_src)
+        self.assertIn('name="topic"', mig3_src)
+        self.assertIn('name="parent_message"', mig3_src)
+        self.assertIn("db_index=True", mig3_src)
+        self.assertNotIn("db_constraint=False", mig3_src)
+
+        # Load both migration modules with minimal fake Django stubs
+        class _DummyMigration:
+            pass
+
+        class _DummyMigrations:
+            Migration = _DummyMigration
+
+            class SeparateDatabaseAndState:
+                def __init__(self, state_operations=None, database_operations=None):
+                    self.state_operations = state_operations
+                    self.database_operations = database_operations
+
+            class AddField:
+                def __init__(self, **kwargs):
+                    self.kwargs = kwargs
+
+            class AlterField:
+                def __init__(self, **kwargs):
+                    self.kwargs = kwargs
+
+            class RunPython:
+                noop = staticmethod(lambda *args, **kwargs: None)
+
+                def __init__(self, code, reverse_code=None):
+                    self.code = code
+                    self.reverse_code = reverse_code
+
+        class _DummyField:
+            def __init__(self, *args, **kwargs):
+                pass
+
+        fake_django = types.ModuleType("django")
+        fake_db = types.ModuleType("django.db")
+        fake_deletion = types.ModuleType("django.db.models.deletion")
+        fake_deletion.CASCADE = "CASCADE"
+        fake_models_mod = types.ModuleType("django.db.models")
+        fake_models_mod.deletion = fake_deletion
+        fake_models_mod.BooleanField = _DummyField
+        fake_models_mod.CharField = _DummyField
+        fake_models_mod.ForeignKey = _DummyField
+        fake_db.migrations = _DummyMigrations
+        fake_db.models = fake_models_mod
+        fake_django.db = fake_db
+
+        with mock.patch.dict(
+            sys.modules,
+            {
+                "django": fake_django,
+                "django.db": fake_db,
+                "django.db.models": fake_models_mod,
+                "django.db.models.deletion": fake_deletion,
+            },
+        ):
+            spec2 = importlib.util.spec_from_file_location("chat_mig_0002", mig2_path)
+            mod2 = importlib.util.module_from_spec(spec2)
+            spec2.loader.exec_module(mod2)
+
+            spec3 = importlib.util.spec_from_file_location("chat_mig_0003", mig3_path)
+            mod3 = importlib.util.module_from_spec(spec3)
+            spec3.loader.exec_module(mod3)
+
+        class _SqliteIntrospection:
+            def table_names(self, cursor):
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                return [r[0] for r in cursor.fetchall()]
+
+        class _SqliteConn:
+            vendor = "sqlite"
+
+            def __init__(self, conn):
+                self._conn = conn
+                self.introspection = _SqliteIntrospection()
+
+            def cursor(self):
+                class _Ctx:
+                    def __init__(self, cur):
+                        self._cur = cur
+
+                    def __enter__(self):
+                        return self._cur
+
+                    def __exit__(self, *args):
+                        self._cur.close()
+
+                return _Ctx(self._conn.cursor())
+
+        # Case A: Clean 0001 schema with existing messages -> 0002 -> 0003 -> re-run idempotently
+        conn_a = sqlite3.connect(":memory:")
+        conn_a.execute(
+            "CREATE TABLE teamflow_chat_messages (id INTEGER PRIMARY KEY, content TEXT NOT NULL)"
+        )
+        conn_a.execute("INSERT INTO teamflow_chat_messages (id, content) VALUES (1, 'hello')")
+        conn_a.execute("INSERT INTO teamflow_chat_messages (id, content) VALUES (2, 'world')")
+        editor_a = types.SimpleNamespace(connection=_SqliteConn(conn_a))
+        mod2.ensure_message_thread_columns(None, editor_a)
+        mod3.ensure_message_thread_indexes_and_fk(None, editor_a)
+        # Re-run both to verify idempotency
+        mod2.ensure_message_thread_columns(None, editor_a)
+        mod3.ensure_message_thread_indexes_and_fk(None, editor_a)
+        rows = conn_a.execute(
+            "SELECT id, content, is_pinned, topic, parent_message_id "
+            "FROM teamflow_chat_messages ORDER BY id"
+        ).fetchall()
+        self.assertEqual(rows, [(1, "hello", 0, "", None), (2, "world", 0, "", None)])
+        idx_names = {r[1] for r in conn_a.execute('PRAGMA index_list("teamflow_chat_messages")')}
+        self.assertTrue(
+            {
+                "tf_chat_msg_is_pinned_idx",
+                "tf_chat_msg_topic_idx",
+                "tf_chat_msg_parent_msg_idx",
+            }.issubset(idx_names)
+        )
+
+        # Case B: Partially applied failed migration (is_pinned + hashed idx + topic exist, parent_message_id missing)
+        conn_b = sqlite3.connect(":memory:")
+        conn_b.execute(
+            "CREATE TABLE teamflow_chat_messages ("
+            "id INTEGER PRIMARY KEY, content TEXT NOT NULL, "
+            "is_pinned INTEGER NOT NULL DEFAULT 0, topic varchar(80) NOT NULL DEFAULT '')"
+        )
+        conn_b.execute(
+            "CREATE INDEX teamflow_chat_messages_is_pinned_deadbeef "
+            "ON teamflow_chat_messages (is_pinned)"
+        )
+        conn_b.execute(
+            "INSERT INTO teamflow_chat_messages (id, content, is_pinned, topic) "
+            "VALUES (5, 'kept', 1, 'release')"
+        )
+        editor_b = types.SimpleNamespace(connection=_SqliteConn(conn_b))
+        mod2.ensure_message_thread_columns(None, editor_b)
+        mod3.ensure_message_thread_indexes_and_fk(None, editor_b)
+        self.assertEqual(
+            conn_b.execute(
+                "SELECT id, content, is_pinned, topic, parent_message_id FROM teamflow_chat_messages"
+            ).fetchall(),
+            [(5, "kept", 1, "release", None)],
+        )
+        idx_b = {r[1] for r in conn_b.execute('PRAGMA index_list("teamflow_chat_messages")')}
+        # Existing hashed index on is_pinned must NOT be duplicated
+        self.assertIn("teamflow_chat_messages_is_pinned_deadbeef", idx_b)
+        self.assertNotIn("tf_chat_msg_is_pinned_idx", idx_b)
+        self.assertIn("tf_chat_msg_topic_idx", idx_b)
+        self.assertIn("tf_chat_msg_parent_msg_idx", idx_b)
+
+        # Case C: Fake MySQL / TiDB execution verifies strict SQL order & orphan protection
+        executed_sql = []
+
+        class _FakeMysqlCursor:
+            def __init__(self, state):
+                self.state = state
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def execute(self, sql, params=None):
+                executed_sql.append(sql)
+                if "FROM information_schema.columns" in sql:
+                    self._rows = list(self.state["columns"].items())
+                elif "FROM information_schema.statistics" in sql:
+                    self._rows = [(c,) for c in self.state["indexed"]]
+                elif "FROM information_schema.KEY_COLUMN_USAGE" in sql:
+                    self._rows = [("existing_fk",)] if self.state["has_fk"] else []
+                elif "SELECT COUNT(*)" in sql:
+                    self._rows = [(self.state["orphans"],)]
+                elif "ADD COLUMN `is_pinned`" in sql:
+                    self.state["columns"]["is_pinned"] = "tinyint(1)"
+                elif "ADD COLUMN `topic`" in sql:
+                    self.state["columns"]["topic"] = "varchar(80)"
+                elif "ADD COLUMN `parent_message_id`" in sql:
+                    self.state["columns"]["parent_message_id"] = "bigint unsigned"
+                elif sql.startswith("CREATE INDEX"):
+                    for col, name in mod3.INDEX_SPECS:
+                        if name in sql:
+                            self.state["indexed"].append(col)
+                elif "ADD CONSTRAINT" in sql:
+                    self.state["has_fk"] = True
+
+            def fetchall(self):
+                return self._rows
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        class _FakeMysqlIntrospection:
+            def table_names(self, cursor):
+                return ["teamflow_chat_messages"]
+
+        class _FakeMysqlConn:
+            vendor = "mysql"
+
+            def __init__(self, state):
+                self.state = state
+                self.introspection = _FakeMysqlIntrospection()
+
+            def cursor(self):
+                return _FakeMysqlCursor(self.state)
+
+        state = {
+            "columns": {"id": "bigint unsigned", "content": "longtext"},
+            "indexed": [],
+            "has_fk": False,
+            "orphans": 0,
+        }
+        mysql_editor = types.SimpleNamespace(connection=_FakeMysqlConn(state))
+        mod2.ensure_message_thread_columns(None, mysql_editor)
+        mod3.ensure_message_thread_indexes_and_fk(None, mysql_editor)
+
+        add_col_idx = next(
+            i for i, s in enumerate(executed_sql) if "ADD COLUMN `parent_message_id` bigint unsigned NULL" in s
+        )
+        create_idx_i = next(
+            i for i, s in enumerate(executed_sql) if "CREATE INDEX `tf_chat_msg_parent_msg_idx`" in s
+        )
+        add_fk_i = next(
+            i for i, s in enumerate(executed_sql) if "ADD CONSTRAINT `tf_chat_msg_parent_msg_fk`" in s
+        )
+        self.assertLess(add_col_idx, create_idx_i)
+        self.assertLess(create_idx_i, add_fk_i)
+
+        # Verify orphan detection aborts cleanly without mutating data
+        bad_state = {
+            "columns": {
+                "id": "bigint",
+                "is_pinned": "tinyint(1)",
+                "topic": "varchar(80)",
+                "parent_message_id": "bigint",
+            },
+            "indexed": ["is_pinned", "topic", "parent_message_id"],
+            "has_fk": False,
+            "orphans": 2,
+        }
+        with self.assertRaises(RuntimeError):
+            mod3.ensure_message_thread_indexes_and_fk(
+                None, types.SimpleNamespace(connection=_FakeMysqlConn(bad_state))
+            )
+        self.assertFalse(bad_state["has_fk"])
 
     def test_whiteboard_and_api_safety_hardening(self):
         wb_perms = (REPO_ROOT / "backend" / "apps" / "whiteboards" / "permissions.py").read_text(
