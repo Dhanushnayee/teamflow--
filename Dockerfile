@@ -4,7 +4,10 @@
 # (/api/, /admin/, /ws/) from one Daphne process with TiDB Cloud Starter as external database.
 
 # Stage 1: Build React + Vite frontend (same-origin API/WS by default)
-FROM node:22-alpine AS frontend-builder
+# Use node:22-bookworm-slim (glibc) instead of alpine (musl) so npm ci matches
+# package-lock.json native optional bindings (rolldown, @tailwindcss/oxide, lightningcss)
+# and Stages 2-3 (python:3.12-slim, also Debian bookworm glibc).
+FROM node:22-bookworm-slim AS frontend-builder
 
 WORKDIR /frontend
 
