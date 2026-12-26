@@ -4,6 +4,7 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F401, F403
+from .base import _RUNTIME_MODE, _resolve_demo_enabled
 
 TEAMFLOW_ENV = "production"
 DEBUG = False

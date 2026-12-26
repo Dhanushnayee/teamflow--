@@ -6,7 +6,6 @@ periodic Beat schedules are disabled while tasks execute synchronously in-proces
 import os
 
 from celery import Celery
-from django.conf import settings
 
 from config.runtime_mode import is_celery_beat_enabled
 
@@ -45,7 +44,9 @@ app.autodiscover_tasks()
 
 # Periodic beat schedule is enabled only when CELERY_BEAT_ENABLED is True
 # (automatically disabled in TEAMFLOW_FREE_TIER=true zero-cost deployments).
-if is_celery_beat_enabled(settings, os.environ):
+# Read from os.environ here to avoid triggering lazy Django settings setup during
+# config/__init__.py package import (circular import).
+if is_celery_beat_enabled(None, os.environ):
     app.conf.beat_schedule = dict(DEFAULT_BEAT_SCHEDULE)
 else:
     app.conf.beat_schedule = {}

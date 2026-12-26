@@ -101,6 +101,56 @@ class RuntimeModeTests(unittest.TestCase):
         self.assertIn("teamflow-celery-beat", paid_text)
         self.assertIn("plan: starter", paid_text)
 
+    def test_settings_modules_explicitly_import_private_base_symbols(self):
+        import ast
+
+        settings_dir = REPO_ROOT / "backend" / "config" / "settings"
+        base_tree = ast.parse((settings_dir / "base.py").read_text(encoding="utf-8"))
+        base_private = set()
+        for node in base_tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("_"):
+                base_private.add(node.name)
+            elif isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if isinstance(target, ast.Name) and target.id.startswith("_"):
+                        base_private.add(target.id)
+
+        for name in ("production.py", "development.py", "testing.py", "staging.py"):
+            tree = ast.parse((settings_dir / name).read_text(encoding="utf-8"))
+            locally_defined = set()
+            explicitly_imported = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom):
+                    for alias in node.names:
+                        if alias.name != "*":
+                            explicitly_imported.add(alias.asname or alias.name)
+                elif isinstance(node, ast.Assign):
+                    for target in node.targets:
+                        if isinstance(target, ast.Name):
+                            locally_defined.add(target.id)
+                elif isinstance(node, ast.FunctionDef):
+                    locally_defined.add(node.name)
+
+            referenced_private_from_base = {
+                node.id
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Load)
+                and node.id in base_private
+                and node.id not in locally_defined
+                and node.id not in explicitly_imported
+            }
+            self.assertEqual(
+                referenced_private_from_base,
+                set(),
+                f"{name} uses private symbol(s) from base.py without explicit import: {referenced_private_from_base}",
+            )
+
+    def test_celery_module_avoids_premature_django_settings_import(self):
+        celery_text = (REPO_ROOT / "backend" / "config" / "celery.py").read_text(encoding="utf-8")
+        self.assertNotIn("from django.conf import settings", celery_text)
+        self.assertIn("is_celery_beat_enabled(None, os.environ)", celery_text)
+
 
 if __name__ == "__main__":
     unittest.main()
