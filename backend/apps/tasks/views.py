@@ -206,7 +206,10 @@ def _apply_filters(queryset, params):
             | Q(task_key__icontains=search)
             | Q(description__icontains=search)
             | Q(project__name__icontains=search)
-            | Q(assignee__full_name__icontains=search)
+            | Q(assignee__employee__first_name__icontains=search)
+            | Q(assignee__employee__last_name__icontains=search)
+            | Q(assignee__employee__email__icontains=search)
+            | Q(assignee__employee__username__icontains=search)
         )
     return queryset
 
@@ -215,7 +218,7 @@ class TaskStatisticsView(APIView):
     def get(self, request):
         require_permission(request, "task.view")
         qs = _apply_filters(
-            Task.objects.select_related("project", "assignee"),
+            Task.objects.select_related("project", "assignee", "assignee__employee"),
             {"organization": request.query_params.get("organization")},
         )
         all_tasks = list(qs)

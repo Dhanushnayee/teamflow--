@@ -51,8 +51,9 @@ def ensure_employee_code_column(apps, schema_editor):
         return
 
     vendor = connection.vendor
+    is_string_emp_id = "employee_id" in cols and _is_string_column(connection, cols["employee_id"])
     with connection.cursor() as cursor:
-        if "employee_id" in cols and _is_string_column(connection, cols["employee_id"]):
+        if is_string_emp_id:
             # Legacy schema where employee_id stored the string employee code.
             if vendor == "mysql":
                 cursor.execute(
@@ -90,6 +91,9 @@ def ensure_employee_code_column(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
+    # MySQL / TiDB implicitly commit DDL (ALTER TABLE), so run outside a transaction wrapper.
+    atomic = False
+
     dependencies = [
         ("organizations", "0001_initial"),
     ]

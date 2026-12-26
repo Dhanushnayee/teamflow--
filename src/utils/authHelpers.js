@@ -112,11 +112,39 @@ export function getSafeRedirectPath(target, fallback = '/') {
 }
 
 export function extractAuthError(error, fallback = 'Authentication request failed.') {
-  if (error?.response?.data?.message) {
-    return String(error.response.data.message);
+  const data = error?.response?.data;
+  if (data?.message) {
+    return String(data.message);
   }
-  if (error?.response?.data?.detail) {
-    return String(error.response.data.detail);
+  if (data?.detail) {
+    return String(data.detail);
+  }
+  if (data && typeof data === 'object') {
+    const source = data.errors && typeof data.errors === 'object' ? data.errors : data;
+    if (Array.isArray(source.non_field_errors) && source.non_field_errors.length > 0) {
+      return String(source.non_field_errors[0]);
+    }
+    if (typeof source.non_field_errors === 'string' && source.non_field_errors.trim()) {
+      return source.non_field_errors.trim();
+    }
+    for (const [key, val] of Object.entries(source)) {
+      if (
+        key === 'status' ||
+        key === 'code' ||
+        key === 'request_id' ||
+        key === 'errors' ||
+        key === 'detail' ||
+        key === 'message'
+      ) {
+        continue;
+      }
+      if (Array.isArray(val) && val.length > 0) {
+        return String(val[0]);
+      }
+      if (typeof val === 'string' && val.trim()) {
+        return val.trim();
+      }
+    }
   }
   if (error?.code === 'ECONNABORTED') {
     return 'Request timed out. Please try again.';
@@ -133,7 +161,16 @@ export function extractAuthFieldErrors(error) {
   const source = data.errors && typeof data.errors === 'object' ? data.errors : data;
   const result = {};
   for (const [key, val] of Object.entries(source)) {
-    if (key === 'status' || key === 'message' || key === 'code' || key === 'request_id') continue;
+    if (
+      key === 'status' ||
+      key === 'message' ||
+      key === 'code' ||
+      key === 'request_id' ||
+      key === 'detail' ||
+      key === 'non_field_errors'
+    ) {
+      continue;
+    }
     if (Array.isArray(val) && val.length > 0) result[key] = String(val[0]);
     else if (typeof val === 'string' && val.trim()) result[key] = val.trim();
   }

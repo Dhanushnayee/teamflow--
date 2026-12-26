@@ -246,10 +246,10 @@ def run_automations(task, trigger, event_key=None, actor=None, depth=0):
                     action_url=f"/tasks/{task.id}",
                 )
                 summaries.append("Notified assignee")
-            elif act_type == "notify_project_manager" and task.project.project_manager_id:
+            elif act_type == "notify_project_manager" and task.project.manager_id:
                 Notification.objects.create(
                     organization_id=task.organization_id,
-                    recipient=task.project.project_manager,
+                    recipient=task.project.manager,
                     category="TASK",
                     title=f"SLA/Escalation: {task.task_key}",
                     message=msg,
@@ -258,7 +258,7 @@ def run_automations(task, trigger, event_key=None, actor=None, depth=0):
                 summaries.append("Notified project manager")
             elif act_type == "notify_project_members":
                 member_ids = set(
-                    task.project.memberships.values_list("employee_id", flat=True)
+                    task.project.memberships.values_list("organization_membership_id", flat=True)
                 )
                 if task.assignee_id:
                     member_ids.add(task.assignee_id)

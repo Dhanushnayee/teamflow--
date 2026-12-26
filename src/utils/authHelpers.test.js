@@ -5,6 +5,8 @@ import test from 'node:test';
 import {
   ROLE_RANK,
   evaluatePasswordStrength,
+  extractAuthError,
+  extractAuthFieldErrors,
   getSafeRedirectPath,
   hasAnyRole,
   isValidEmail,
@@ -70,4 +72,54 @@ test('authService and AuthContext never store tokens in localStorage or sessionS
   assert.doesNotMatch(authServiceSrc, /sessionStorage\.(set|get)Item/);
   assert.doesNotMatch(authContextSrc, /localStorage\.(set|get)Item/);
   assert.doesNotMatch(authContextSrc, /sessionStorage\.(set|get)Item/);
+});
+
+test('extractAuthError and extractAuthFieldErrors surface DRF validation messages', () => {
+  const nonFieldErr = {
+    response: {
+      data: {
+        non_field_errors: ['This password is too short. It must contain at least 8 characters.'],
+      },
+    },
+  };
+  assert.equal(
+    extractAuthError(nonFieldErr, 'Could not create your account.'),
+    'This password is too short. It must contain at least 8 characters.'
+  );
+  assert.deepEqual(extractAuthFieldErrors(nonFieldErr), {});
+
+  const fieldErr = {
+    response: {
+      data: {
+        email: ['This email address is already registered.'],
+        password: ['This password is too common.'],
+      },
+    },
+  };
+  assert.equal(
+    extractAuthError(fieldErr, 'Could not create your account.'),
+    'This email address is already registered.'
+  );
+  assert.deepEqual(extractAuthFieldErrors(fieldErr), {
+    email: 'This email address is already registered.',
+    password: 'This password is too common.',
+  });
+
+  const wrappedErr = {
+    response: {
+      data: {
+        message: 'Please correct the highlighted registration fields.',
+        errors: { username: ['This username is already taken.'] },
+      },
+    },
+  };
+  assert.equal(
+    extractAuthError(wrappedErr, 'fallback'),
+    'Please correct the highlighted registration fields.'
+  );
+  assert.deepEqual(extractAuthFieldErrors(wrappedErr), {
+    username: 'This username is already taken.',
+  });
+
+  assert.equal(evaluatePasswordStrength('Dummy@123').isStrong, true);
 });

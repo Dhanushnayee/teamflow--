@@ -129,7 +129,7 @@ def search_projects(actor, query="", params=None, paginate=True):
     today = date.today()
     qs = (
         Project.objects.filter(organization_id=actor.organization_id)
-        .select_related("project_manager", "team")
+        .select_related("manager", "manager__employee", "team")
         .annotate(
             total_tasks=Count("tasks", distinct=True),
             done_tasks=Count("tasks", filter=Q(tasks__status=TaskStatus.DONE), distinct=True),
@@ -149,7 +149,7 @@ def search_projects(actor, query="", params=None, paginate=True):
         qs = qs.filter(priority__in=priorities)
     manager_id = parse_positive_int(params.get("manager") or params.get("project_manager"))
     if manager_id:
-        qs = qs.filter(project_manager_id=manager_id)
+        qs = qs.filter(manager_id=manager_id)
     team_id = parse_positive_int(params.get("team"))
     if team_id:
         qs = qs.filter(team_id=team_id)
@@ -205,7 +205,7 @@ def search_projects(actor, query="", params=None, paginate=True):
                 "description": _snippet(p.description, query),
                 "status": p.status,
                 "priority": p.priority,
-                "manager_name": p.project_manager.full_name if p.project_manager else "Unassigned",
+                "manager_name": p.manager.full_name if p.manager else "Unassigned",
                 "team_name": p.team.name if p.team else None,
                 "start_date": p.start_date.isoformat() if p.start_date else None,
                 "end_date": p.end_date.isoformat() if p.end_date else None,
@@ -327,7 +327,7 @@ def search_teams(actor, query="", params=None, paginate=True):
     params = params or {}
     qs = (
         Team.objects.filter(organization_id=actor.organization_id)
-        .select_related("team_lead")
+        .select_related("leader", "leader__employee")
         .annotate(member_count=Count("memberships", distinct=True))
     )
     if query:
@@ -341,7 +341,7 @@ def search_teams(actor, query="", params=None, paginate=True):
         qs = qs.filter(department__icontains=department)
     leader_id = parse_positive_int(params.get("leader"))
     if leader_id:
-        qs = qs.filter(team_lead_id=leader_id)
+        qs = qs.filter(leader_id=leader_id)
     status = params.get("status")
     if status:
         qs = qs.filter(status=status)
@@ -371,7 +371,7 @@ def search_teams(actor, query="", params=None, paginate=True):
             "type": "teams",
             "title": team.name,
             "department": team.department,
-            "leader_name": team.team_lead.full_name if team.team_lead else "Unassigned",
+            "leader_name": team.leader.full_name if team.leader else "Unassigned",
             "member_count": team.member_count,
             "status": team.status,
             "url": f"/teams/{team.id}",
@@ -385,13 +385,15 @@ def search_employees(actor, query="", params=None, paginate=True):
     params = params or {}
     qs = OrganizationMembership.objects.filter(
         organization_id=actor.organization_id
-    ).prefetch_related("team_memberships__team")
+    ).select_related("employee").prefetch_related("team_memberships__team")
     if query:
         q_filter = (
-            Q(full_name__icontains=query)
+            Q(employee__first_name__icontains=query)
+            | Q(employee__last_name__icontains=query)
+            | Q(employee__username__icontains=query)
             | Q(job_title__icontains=query)
             | Q(department__icontains=query)
-            | Q(email__icontains=query)
+            | Q(employee__email__icontains=query)
         )
         if actor.role in {"organization_admin", "project_manager", "team_lead"}:
             q_filter |= Q(employee_code__icontains=query)
@@ -421,10 +423,16 @@ def search_employees(actor, query="", params=None, paginate=True):
     sort_by = params.get("sort_by") or "full_name"
     sort_order = params.get("sort_order") or "asc"
     prefix = "" if sort_order == "asc" else "-"
-    if sort_by in {"joined_at", "department", "role", "full_name"}:
-        qs = qs.order_by(f"{prefix}{sort_by}", "id")
+    order_field_map = {
+        "joined_at": "joined_at",
+        "department": "department",
+        "role": "role",
+        "full_name": "employee__first_name",
+    }
+    if sort_by in order_field_map:
+        qs = qs.order_by(f"{prefix}{order_field_map[sort_by]}", "id")
     else:
-        qs = qs.order_by("full_name", "id")
+        qs = qs.order_by("employee__first_name", "id")
 
     total = qs.count()
     page, page_size, offset = parse_pagination(params)

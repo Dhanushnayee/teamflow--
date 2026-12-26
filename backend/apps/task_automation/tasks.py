@@ -110,7 +110,7 @@ def evaluate_task_sla_and_reminders():
             reminders += 1
 
         if sla.breach_notified_at is None and now >= sla.due_at and sla.escalation_enabled:
-            recipients = {task.assignee_id, task.project.project_manager_id} - {None}
+            recipients = {task.assignee_id, task.project.manager_id} - {None}
             for rid in recipients:
                 Notification.objects.create(
                     organization_id=task.organization_id,

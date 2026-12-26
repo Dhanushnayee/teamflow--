@@ -25,7 +25,7 @@ export function setOnSessionExpired(callback) {
 
 export const authClient = axios.create({
   baseURL,
-  timeout: 10000,
+  timeout: 25000,
   withCredentials: true,
   headers: {
     Accept: 'application/json',

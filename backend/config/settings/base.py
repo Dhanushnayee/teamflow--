@@ -103,10 +103,18 @@ DATABASES = {
     "default": build_mysql_database_config(os.environ),
 }
 
+# MySQL / TiDB Cloud Starter do not support conditional (W036) or functional/expression (W044)
+# unique constraints; Django skips creating those constraints on MySQL and uniqueness is enforced
+# at the application/serializer layer. Keep all errors (E*) and other checks active.
+SILENCED_SYSTEM_CHECKS = [
+    "models.W036",
+    "models.W044",
+]
+
 # Password validation
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 10}},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]

@@ -11,6 +11,19 @@ def _token_key_digest(raw_token: str) -> str:
     return hashlib.sha256(str(raw_token).encode("utf-8")).hexdigest()[:16]
 
 
+def _recipient_display_name(user) -> str:
+    get_full = getattr(user, "get_full_name", None)
+    if callable(get_full):
+        full = str(get_full() or "").strip()
+        if full:
+            return full
+    return (
+        str(getattr(user, "full_name", "") or "").strip()
+        or str(getattr(user, "username", "") or "").strip()
+        or str(getattr(user, "email", "") or "").strip()
+    )
+
+
 def _base_context() -> tuple[str, bool, dict[str, Any]]:
     from django.conf import settings
 
@@ -31,7 +44,7 @@ def send_signup_verification_email(user, raw_token: str, *, ttl_hours: int = 24,
     verify_url = build_secure_app_url(base_url, f"/verify-email?token={raw_token}", force_https=force_https)
     ctx = {
         **common,
-        "recipient_name": getattr(user, "full_name", "") or getattr(user, "email", ""),
+        "recipient_name": _recipient_display_name(user),
         "heading": "Verify your TeamFlow email address",
         "body_text": f"Welcome to TeamFlow! Confirm your email address using the button below. This link expires in {ttl_hours} hours and can be used once.",
         "action_label": "Verify Email Address",
@@ -95,7 +108,7 @@ def send_password_reset_email(user, raw_token: str, *, ttl_hours: int = 1, async
     reset_url = build_secure_app_url(base_url, f"/reset-password?token={raw_token}", force_https=force_https)
     ctx = {
         **common,
-        "recipient_name": getattr(user, "full_name", "") or getattr(user, "email", ""),
+        "recipient_name": _recipient_display_name(user),
         "heading": "Reset your TeamFlow password",
         "body_text": f"We received a request to reset your password. Use the button below to choose a new password. This link expires in {ttl_hours} hour(s) and can only be used once.",
         "action_label": "Reset Password",
@@ -121,7 +134,7 @@ def send_welcome_email(user, *, organization_name: str = "TeamFlow", async_send:
     base_url, force_https, common = _base_context()
     ctx = {
         **common,
-        "recipient_name": getattr(user, "full_name", "") or getattr(user, "email", ""),
+        "recipient_name": _recipient_display_name(user),
         "organization_name": organization_name,
         "action_url": build_secure_app_url(base_url, "/workspace", force_https=force_https),
         "action_label": "Open My Workspace",
@@ -152,7 +165,7 @@ def send_login_security_alert_email(
     base_url, force_https, common = _base_context()
     ctx = {
         **common,
-        "recipient_name": getattr(user, "full_name", "") or getattr(user, "email", ""),
+        "recipient_name": _recipient_display_name(user),
         "heading": "New sign-in detected on your TeamFlow account",
         "alert_summary": "A new sign-in occurred on your account. If this was you, no action is needed.",
         "details": [
@@ -189,7 +202,7 @@ def send_account_security_alert_email(
     base_url, force_https, common = _base_context()
     ctx = {
         **common,
-        "recipient_name": getattr(user, "full_name", "") or getattr(user, "email", ""),
+        "recipient_name": _recipient_display_name(user),
         "heading": heading,
         "alert_summary": alert_summary,
         "details": details or [],

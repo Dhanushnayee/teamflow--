@@ -22,11 +22,16 @@ class TaskTagSerializer(serializers.ModelSerializer):
 
 class MembershipSummarySerializer(serializers.ModelSerializer):
     employee_id = serializers.CharField(source="employee_code", read_only=True)
+    full_name = serializers.SerializerMethodField()
+    email = serializers.EmailField(source="employee.email", read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
 
     class Meta:
         model = OrganizationMembership
         fields = ["id", "employee_id", "full_name", "email", "job_title", "department", "role", "role_label"]
+
+    def get_full_name(self, obj):
+        return obj.full_name
 
 
 class TaskCommentSerializer(serializers.ModelSerializer):

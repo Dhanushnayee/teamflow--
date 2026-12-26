@@ -366,7 +366,7 @@ class TaskTemplateCreateTaskView(APIView):
             if tpl.default_assignee_rule == "creator":
                 assignee_id = actor.id
             elif tpl.default_assignee_rule == "project_manager":
-                assignee_id = project.project_manager_id
+                assignee_id = project.manager_id
         task = Task.objects.create(
             organization=tpl.organization,
             project=project,

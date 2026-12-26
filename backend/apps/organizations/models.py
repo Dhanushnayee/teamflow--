@@ -125,6 +125,19 @@ class OrganizationMembership(models.Model):
             ),
         ]
 
+    @property
+    def full_name(self) -> str:
+        if not self.employee_id:
+            return self.employee_code or ""
+        emp = self.employee
+        return emp.get_full_name().strip() or emp.username or emp.email or self.employee_code
+
+    @property
+    def email(self) -> str:
+        if not self.employee_id:
+            return ""
+        return self.employee.email or ""
+
     def __str__(self):
         return f"{self.employee_code} - {self.organization.name}"
 

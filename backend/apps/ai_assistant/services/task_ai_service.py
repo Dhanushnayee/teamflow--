@@ -13,10 +13,11 @@ VALID_PRIORITIES = {"low", "medium", "high", "urgent", "critical"}
 def parse_task_intent(actor, user_text: str, *, client_override=None) -> dict:
     projects = list(Project.objects.filter(organization_id=actor.organization_id).values("id", "name")[:20])
     teams = list(Team.objects.filter(organization_id=actor.organization_id).values("id", "name")[:20])
-    members = list(
-        OrganizationMembership.objects.filter(organization_id=actor.organization_id)
-        .values("id", "full_name")[:30]
-    )
+    members = [
+        {"id": m.id, "full_name": m.full_name}
+        for m in OrganizationMembership.objects.filter(organization_id=actor.organization_id)
+        .select_related("employee")[:30]
+    ]
     prompt = build_context_prompt(
         user_text,
         {"projects": projects, "teams": teams, "members": members},

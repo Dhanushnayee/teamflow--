@@ -246,12 +246,17 @@ class RegisterView(APIView):
             token_hash=hash_token(raw_token),
             expires_at=timezone.now() + timedelta(hours=VERIFY_TTL_HOURS),
         )
-        _send_verification_email(user, raw_token)
-        try:
-            send_welcome_email(user, async_send=True)
-        except Exception:
-            logger.warning("Failed to enqueue welcome email for user_id=%s", getattr(user, "pk", None), exc_info=True)
         _audit("register", request, user=user, metadata={"email": user.email})
+        user_id = user.pk
+
+        def _dispatch_signup_emails():
+            _send_verification_email(user, raw_token)
+            try:
+                send_welcome_email(user, async_send=True)
+            except Exception:
+                logger.warning("Failed to enqueue welcome email for user_id=%s", user_id, exc_info=True)
+
+        transaction.on_commit(_dispatch_signup_emails)
         return Response(
             {
                 "user": serialize_user(user),
@@ -561,21 +566,26 @@ class ResetPasswordView(APIView):
         profile.last_password_change_at = timezone.now()
         profile.save(update_fields=["failed_login_attempts", "locked_until", "last_password_change_at", "updated_at"])
         revoked = revoke_all_user_sessions(user)
-        try:
-            send_account_security_alert_email(
-                user,
-                subject="Your TeamFlow password was changed",
-                heading="Your password was reset",
-                alert_summary="Your TeamFlow password was successfully reset and all previous active sessions were signed out. If you did not perform this action, contact your administrator immediately.",
-                details=[
-                    {"label": "IP Address", "value": _client_ip(request) or "Unknown"},
-                    {"label": "Revoked Sessions", "value": str(revoked)},
-                ],
-                async_send=True,
-            )
-        except Exception:
-            logger.warning("Failed to enqueue password reset security alert for user_id=%s", getattr(user, "pk", None), exc_info=True)
+        client_ip = _client_ip(request)
         _audit("password_reset_completed", request, user=user, metadata={"revoked_sessions": revoked})
+
+        def _dispatch_reset_alert():
+            try:
+                send_account_security_alert_email(
+                    user,
+                    subject="Your TeamFlow password was changed",
+                    heading="Your password was reset",
+                    alert_summary="Your TeamFlow password was successfully reset and all previous active sessions were signed out. If you did not perform this action, contact your administrator immediately.",
+                    details=[
+                        {"label": "IP Address", "value": client_ip or "Unknown"},
+                        {"label": "Revoked Sessions", "value": str(revoked)},
+                    ],
+                    async_send=True,
+                )
+            except Exception:
+                logger.warning("Failed to enqueue password reset security alert for user_id=%s", getattr(user, "pk", None), exc_info=True)
+
+        transaction.on_commit(_dispatch_reset_alert)
         response = Response({"message": "Your password has been reset. All previous sessions have been signed out."})
         _clear_refresh_cookie(response, request)
         return response

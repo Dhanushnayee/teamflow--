@@ -434,6 +434,55 @@ class RuntimeModeTests(unittest.TestCase):
             [(7, "EMP-7", 99)],
         )
 
+    def test_auth_password_policy_and_on_commit_emails(self):
+        base_settings = (REPO_ROOT / "backend" / "config" / "settings" / "base.py").read_text(encoding="utf-8")
+        self.assertIn('"min_length": 8', base_settings)
+        self.assertNotIn('"min_length": 10', base_settings)
+
+        accounts_views = (REPO_ROOT / "backend" / "apps" / "accounts" / "views.py").read_text(encoding="utf-8")
+        self.assertIn("transaction.on_commit(_dispatch_signup_emails)", accounts_views)
+        self.assertIn("transaction.on_commit(_dispatch_reset_alert)", accounts_views)
+
+        accounts_serializers = (
+            REPO_ROOT / "backend" / "apps" / "accounts" / "serializers.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('{"password": list(exc.messages)}', accounts_serializers)
+        self.assertIn('{"new_password": list(exc.messages)}', accounts_serializers)
+
+    def test_no_known_invalid_orm_lookups(self):
+        import re
+
+        forbidden = [
+            (r"select_related\([^)]*(project_manager|team_lead)", "invalid select_related"),
+            (r"\.(project_manager|team_lead)(_id)?\b", "invalid Project/Team FK attr"),
+            (r"Q\([^)]*assignee__full_name", "invalid assignee__full_name lookup"),
+            (r"Q\(\s*(full_name|email)__icontains", "direct OrganizationMembership full_name/email Q"),
+            (r"\.values\([^)]*\"full_name\"", "invalid OrganizationMembership.values(full_name)"),
+            (r"memberships\.values_list\(\"employee_id\"", "invalid ProjectMembership.values_list(employee_id)"),
+        ]
+        hits = []
+        for path in sorted((REPO_ROOT / "backend" / "apps").rglob("*.py")):
+            if "migrations" in path.parts or path.name.startswith("test"):
+                continue
+            text = path.read_text(encoding="utf-8")
+            for idx, line in enumerate(text.splitlines(), 1):
+                if "organizations/views.py" in str(path) and "email__icontains" in line:
+                    continue
+                if "accounts/views.py" in str(path) and "email__iexact" in line:
+                    continue
+                for pattern, reason in forbidden:
+                    if re.search(pattern, line):
+                        hits.append(f"{path.relative_to(REPO_ROOT)}:{idx}: {reason}: {line.strip()}")
+        self.assertEqual(hits, [], f"Invalid ORM lookups found: {hits}")
+
+        org_models = (REPO_ROOT / "backend" / "apps" / "organizations" / "models.py").read_text(encoding="utf-8")
+        self.assertIn("def full_name(self)", org_models)
+        self.assertIn("def email(self)", org_models)
+
+        task_ser = (REPO_ROOT / "backend" / "apps" / "tasks" / "serializers.py").read_text(encoding="utf-8")
+        self.assertIn("full_name = serializers.SerializerMethodField()", task_ser)
+        self.assertIn('email = serializers.EmailField(source="employee.email", read_only=True)', task_ser)
+
 
 if __name__ == "__main__":
     unittest.main()
