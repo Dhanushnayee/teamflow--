@@ -41,23 +41,69 @@ PROVIDER_ENV_MAP = {
 }
 
 
+PROVIDER_CATEGORIES = [
+    {"id": "calendar", "label": "Calendar & Scheduling"},
+    {"id": "email", "label": "Email"},
+    {"id": "messaging", "label": "Messaging"},
+    {"id": "developer", "label": "Developer Tools"},
+    {"id": "storage", "label": "Cloud Storage"},
+    {"id": "webhooks", "label": "Webhooks"},
+]
+
+PROVIDER_CATEGORY_MAP = {
+    "google_calendar": "calendar",
+    "gmail": "email",
+    "google_drive": "storage",
+    "slack": "messaging",
+    "microsoft_teams": "messaging",
+    "onedrive": "storage",
+    "github": "developer",
+}
+
+
 class AvailableIntegrationsView(APIView):
     permission_classes = [IsIntegrationAdminOrDev]
 
     def get(self, request):
+        org_id = request.query_params.get("organization")
+        connections_by_provider = {}
+        if org_id:
+            try:
+                parsed_org_id = int(org_id)
+            except (TypeError, ValueError):
+                return Response({"message": "Invalid organization id."}, status=status.HTTP_400_BAD_REQUEST)
+            for conn in IntegrationConnection.objects.filter(organization_id=parsed_org_id).select_related("configuration"):
+                connections_by_provider[conn.provider] = conn
+
         results = []
         for value, label in IntegrationProvider.choices:
             env_vars = PROVIDER_ENV_MAP.get(value, ())
             missing = [v for v in env_vars if not os.environ.get(v, "").strip()]
+            configured = len(missing) == 0
+            conn = connections_by_provider.get(value)
+            if conn:
+                conn_status = conn.status
+            else:
+                conn_status = "disconnected" if configured else "not_configured"
             results.append(
                 {
                     "provider": value,
                     "name": label,
-                    "configured": len(missing) == 0,
+                    "category": PROVIDER_CATEGORY_MAP.get(value, "developer"),
+                    "configured": configured,
+                    "status": conn_status,
+                    "connection_id": conn.id if conn else None,
                     "missing_env": missing,
                 }
             )
-        return Response({"integrations_enabled": settings.INTEGRATIONS_ENABLED, "results": results})
+        return Response(
+            {
+                "integrations_enabled": settings.INTEGRATIONS_ENABLED,
+                "encryption_key_configured": bool(os.environ.get("INTEGRATION_ENCRYPTION_KEY", "").strip()),
+                "categories": PROVIDER_CATEGORIES,
+                "results": results,
+            }
+        )
 
 
 class IntegrationListView(APIView):
@@ -66,9 +112,47 @@ class IntegrationListView(APIView):
     def get(self, request):
         org_id = request.query_params.get("organization")
         qs = IntegrationConnection.objects.select_related("configuration").order_by("provider")
+        webhook_qs = WebhookEndpoint.objects.all()
+        activity_qs = IntegrationActivity.objects.all()
         if org_id:
-            qs = qs.filter(organization_id=org_id)
-        return Response({"count": qs.count(), "results": IntegrationConnectionSerializer(qs, many=True).data})
+            try:
+                parsed_org_id = int(org_id)
+            except (TypeError, ValueError):
+                return Response({"message": "Invalid organization id."}, status=status.HTTP_400_BAD_REQUEST)
+            qs = qs.filter(organization_id=parsed_org_id)
+            webhook_qs = webhook_qs.filter(organization_id=parsed_org_id)
+            activity_qs = activity_qs.filter(organization_id=parsed_org_id)
+
+        rows = list(qs)
+        configured_count = sum(
+            1
+            for value, _ in IntegrationProvider.choices
+            if all(os.environ.get(v, "").strip() for v in PROVIDER_ENV_MAP.get(value, ()))
+        )
+        total_available = len(IntegrationProvider.choices)
+        connected_count = sum(1 for r in rows if r.status == "connected")
+        error_count = sum(1 for r in rows if r.status == "error")
+        disconnected_count = max(0, total_available - connected_count - error_count)
+        last_success = max((r.last_synced_at for r in rows if r.last_synced_at), default=None)
+        last_failed_act = activity_qs.filter(status="failed").order_by("-created_at").values_list("created_at", flat=True).first()
+        summary = {
+            "available": total_available,
+            "configured": configured_count,
+            "not_configured": total_available - configured_count,
+            "connected": connected_count,
+            "disconnected": disconnected_count,
+            "errors": error_count,
+            "webhooks": webhook_qs.count(),
+            "last_successful_sync": last_success.isoformat() if last_success else None,
+            "last_failed_sync": last_failed_act.isoformat() if last_failed_act else None,
+        }
+        return Response(
+            {
+                "count": len(rows),
+                "summary": summary,
+                "results": IntegrationConnectionSerializer(rows, many=True).data,
+            }
+        )
 
 
 class IntegrationDetailView(APIView):
@@ -238,6 +322,33 @@ class WebhookDetailView(APIView):
             )
         WebhookEndpoint.objects.filter(pk=pk).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class WebhookRotateSecretView(APIView):
+    permission_classes = [IsIntegrationAdminOrDev]
+
+    def post(self, request, pk):
+        from apps.accounts.demo_service import is_demo_user
+
+        if is_demo_user(request.user):
+            return Response(
+                {"message": "Demo accounts cannot rotate webhook signing secrets."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        wh = WebhookEndpoint.objects.filter(pk=pk).first()
+        if not wh:
+            return Response({"message": "Webhook not found."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            secret_plain = generate_webhook_secret()
+            encrypted = encrypt_secret(secret_plain)
+        except (ValueError, RuntimeError) as exc:
+            return Response({"message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        wh.encrypted_secret = encrypted
+        wh.secret_prefix = secret_plain[:6]
+        wh.save(update_fields=["encrypted_secret", "secret_prefix", "updated_at"])
+        data = WebhookEndpointSerializer(wh).data
+        data["signing_secret_once"] = secret_plain
+        return Response(data)
 
 
 class WebhookDeliveriesView(APIView):

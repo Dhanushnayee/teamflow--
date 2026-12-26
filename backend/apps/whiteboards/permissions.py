@@ -11,9 +11,15 @@ ADMIN_ROLES = {"super_admin", "organization_owner", "organization_admin"}
 def resolve_actor_membership(request, org_id=None):
     user = getattr(request, "user", None)
     if user and user.is_authenticated:
-        qs = OrganizationMembership.objects.filter(employee=user, status=MembershipStatus.ACTIVE)
-        if org_id:
-            return qs.filter(organization_id=org_id).first()
+        qs = OrganizationMembership.objects.select_related("employee").filter(
+            employee=user, status=MembershipStatus.ACTIVE
+        )
+        if org_id not in (None, ""):
+            try:
+                parsed_org_id = int(org_id)
+            except (TypeError, ValueError):
+                return None
+            return qs.filter(organization_id=parsed_org_id).first()
         return qs.order_by("id").first()
     return None
 

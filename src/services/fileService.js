@@ -7,7 +7,7 @@ function actorHeaders(actorId = DEMO_ACTOR_ID) {
 
 // Folders
 export async function listFolders(params = {}, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get('/file-folders', {
+  const res = await apiClient.get('/file-folders/', {
     params,
     signal,
     headers: actorHeaders(actorId),
@@ -16,27 +16,27 @@ export async function listFolders(params = {}, signal, actorId = DEMO_ACTOR_ID) 
 }
 
 export async function createFolder(payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post('/file-folders', payload, {
+  const res = await apiClient.post('/file-folders/', payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function updateFolder(folderId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.patch(`/file-folders/${folderId}`, payload, {
+  const res = await apiClient.patch(`/file-folders/${folderId}/`, payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function deleteFolder(folderId, actorId = DEMO_ACTOR_ID) {
-  await apiClient.delete(`/file-folders/${folderId}`, {
+  await apiClient.delete(`/file-folders/${folderId}/`, {
     headers: actorHeaders(actorId),
   });
 }
 
 export async function getFolderContents(folderId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/file-folders/${folderId}/contents`, {
+  const res = await apiClient.get(`/file-folders/${folderId}/contents/`, {
     signal,
     headers: actorHeaders(actorId),
   });
@@ -45,7 +45,7 @@ export async function getFolderContents(folderId, signal, actorId = DEMO_ACTOR_I
 
 // Files
 export async function listFiles(params = {}, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get('/files', {
+  const res = await apiClient.get('/files/', {
     params,
     signal,
     headers: actorHeaders(actorId),
@@ -54,7 +54,7 @@ export async function listFiles(params = {}, signal, actorId = DEMO_ACTOR_ID) {
 }
 
 export async function getFile(fileId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/files/${fileId}`, {
+  const res = await apiClient.get(`/files/${fileId}/`, {
     signal,
     headers: actorHeaders(actorId),
   });
@@ -62,7 +62,7 @@ export async function getFile(fileId, signal, actorId = DEMO_ACTOR_ID) {
 }
 
 export async function uploadFile(formData, { onUploadProgress, actorId = DEMO_ACTOR_ID } = {}) {
-  const res = await apiClient.post('/files', formData, {
+  const res = await apiClient.post('/files/', formData, {
     headers: {
       ...actorHeaders(actorId),
       'Content-Type': 'multipart/form-data',
@@ -74,14 +74,14 @@ export async function uploadFile(formData, { onUploadProgress, actorId = DEMO_AC
 }
 
 export async function updateFile(fileId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.patch(`/files/${fileId}`, payload, {
+  const res = await apiClient.patch(`/files/${fileId}/`, payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function deleteFile(fileId, actorId = DEMO_ACTOR_ID) {
-  await apiClient.delete(`/files/${fileId}`, {
+  await apiClient.delete(`/files/${fileId}/`, {
     headers: actorHeaders(actorId),
   });
 }
@@ -91,8 +91,8 @@ export async function fetchFileBlob(
   { inline = false, versionId = null, signal, actorId = DEMO_ACTOR_ID } = {}
 ) {
   const url = versionId
-    ? `/files/${fileId}/versions/${versionId}/download`
-    : `/files/${fileId}/download`;
+    ? `/files/${fileId}/versions/${versionId}/download/`
+    : `/files/${fileId}/download/`;
   const res = await apiClient.get(url, {
     params: inline ? { inline: '1' } : undefined,
     responseType: 'blob',
@@ -117,7 +117,7 @@ export async function triggerSecureDownload(fileId, filename, { versionId = null
 
 // Versions
 export async function listFileVersions(fileId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/files/${fileId}/versions`, {
+  const res = await apiClient.get(`/files/${fileId}/versions/`, {
     signal,
     headers: actorHeaders(actorId),
   });
@@ -129,7 +129,7 @@ export async function uploadFileVersion(
   formData,
   { onUploadProgress, actorId = DEMO_ACTOR_ID } = {}
 ) {
-  const res = await apiClient.post(`/files/${fileId}/versions`, formData, {
+  const res = await apiClient.post(`/files/${fileId}/versions/`, formData, {
     headers: {
       ...actorHeaders(actorId),
       'Content-Type': 'multipart/form-data',
@@ -141,7 +141,7 @@ export async function uploadFileVersion(
 }
 
 export async function restoreFileVersion(fileId, versionId, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post(`/files/${fileId}/versions/${versionId}/restore`, {}, {
+  const res = await apiClient.post(`/files/${fileId}/versions/${versionId}/restore/`, {}, {
     headers: actorHeaders(actorId),
   });
   return res.data;
@@ -149,7 +149,7 @@ export async function restoreFileVersion(fileId, versionId, actorId = DEMO_ACTOR
 
 // Permissions
 export async function listFilePermissions(fileId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/files/${fileId}/permissions`, {
+  const res = await apiClient.get(`/files/${fileId}/permissions/`, {
     signal,
     headers: actorHeaders(actorId),
   });
@@ -157,28 +157,28 @@ export async function listFilePermissions(fileId, signal, actorId = DEMO_ACTOR_I
 }
 
 export async function shareFile(fileId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post(`/files/${fileId}/permissions`, payload, {
+  const res = await apiClient.post(`/files/${fileId}/permissions/`, payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function updateFilePermission(permissionId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.patch(`/file-permissions/${permissionId}`, payload, {
+  const res = await apiClient.patch(`/file-permissions/${permissionId}/`, payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function revokeFilePermission(permissionId, actorId = DEMO_ACTOR_ID) {
-  await apiClient.delete(`/file-permissions/${permissionId}`, {
+  await apiClient.delete(`/file-permissions/${permissionId}/`, {
     headers: actorHeaders(actorId),
   });
 }
 
 // Comments
 export async function listFileComments(fileId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/files/${fileId}/comments`, {
+  const res = await apiClient.get(`/files/${fileId}/comments/`, {
     signal,
     headers: actorHeaders(actorId),
   });
@@ -186,28 +186,28 @@ export async function listFileComments(fileId, signal, actorId = DEMO_ACTOR_ID) 
 }
 
 export async function addFileComment(fileId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post(`/files/${fileId}/comments`, payload, {
+  const res = await apiClient.post(`/files/${fileId}/comments/`, payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function updateFileComment(commentId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.patch(`/file-comments/${commentId}`, payload, {
+  const res = await apiClient.patch(`/file-comments/${commentId}/`, payload, {
     headers: actorHeaders(actorId),
   });
   return res.data;
 }
 
 export async function deleteFileComment(commentId, actorId = DEMO_ACTOR_ID) {
-  await apiClient.delete(`/file-comments/${commentId}`, {
+  await apiClient.delete(`/file-comments/${commentId}/`, {
     headers: actorHeaders(actorId),
   });
 }
 
 // Activity
 export async function listFileActivity(fileId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/files/${fileId}/activity`, {
+  const res = await apiClient.get(`/files/${fileId}/activity/`, {
     signal,
     headers: actorHeaders(actorId),
   });

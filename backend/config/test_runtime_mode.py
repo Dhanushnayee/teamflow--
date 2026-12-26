@@ -483,6 +483,84 @@ class RuntimeModeTests(unittest.TestCase):
         self.assertIn("full_name = serializers.SerializerMethodField()", task_ser)
         self.assertIn('email = serializers.EmailField(source="employee.email", read_only=True)', task_ser)
 
+    def test_reported_404_routes_registered_in_django_urls(self):
+        expected = {
+            "backend/apps/teams/urls.py": ['"memberships/"'],
+            "backend/apps/projects/urls.py": ['"milestones/"'],
+            "backend/apps/calendar_events/urls.py": ['"organization-events/"'],
+            "backend/apps/chat/urls.py": [
+                '"conversations/<int:pk>/threads/"',
+                '"messages/<int:pk>/pin/"',
+            ],
+            "backend/apps/task_automation/urls.py": ['"task-templates/<int:tpl_id>/duplicate/"'],
+            "backend/apps/meeting_intelligence/urls.py": [
+                '"meeting-minutes/"',
+                '"meeting-action-items/<int:pk>/"',
+                '"meetings/<int:pk>/attendance/export/"',
+                '"meeting-analytics/"',
+            ],
+            "backend/apps/ai_assistant/urls.py": [
+                '"status/"',
+                '"projects/<int:pk>/insights/"',
+                '"projects/<int:pk>/analyze/"',
+            ],
+            "backend/apps/integrations/urls.py": ['"available/"'],
+            "backend/apps/integrations/webhook_urls.py": ['"<int:pk>/rotate-secret/"'],
+        }
+        missing = []
+        for rel_path, snippets in expected.items():
+            text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            for snippet in snippets:
+                if snippet not in text:
+                    missing.append(f"{rel_path} missing {snippet}")
+        self.assertEqual(missing, [], f"Missing Django route registrations: {missing}")
+
+    def test_chat_threads_migration_is_additive_and_mysql_safe(self):
+        mig = (
+            REPO_ROOT / "backend" / "apps" / "chat" / "migrations" / "0002_message_threads_and_pin.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('("chat", "0001_initial")', mig)
+        self.assertIn('name="is_pinned"', mig)
+        self.assertIn('name="parent_message"', mig)
+        self.assertIn('name="topic"', mig)
+        self.assertNotIn("DeleteModel", mig)
+        self.assertNotIn("RemoveField", mig)
+        self.assertNotIn("condition=", mig)
+        self.assertNotIn("expressions", mig)
+
+    def test_whiteboard_and_api_safety_hardening(self):
+        wb_perms = (REPO_ROOT / "backend" / "apps" / "whiteboards" / "permissions.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('select_related("employee")', wb_perms)
+        self.assertIn("except (TypeError, ValueError):", wb_perms)
+
+        wb_views = (REPO_ROOT / "backend" / "apps" / "whiteboards" / "views.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("ALLOWED_BACKGROUNDS", wb_views)
+        self.assertIn("_parse_optional_int", wb_views)
+        self.assertIn("_resolve_org_team_and_project", wb_views)
+
+        ai_insights = (
+            REPO_ROOT / "backend" / "apps" / "ai_assistant" / "services" / "project_insights_service.py"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn("Project.objects.get(", ai_insights)
+        self.assertIn("raise NotFound(", ai_insights)
+
+        meeting_views = (
+            REPO_ROOT / "backend" / "apps" / "meeting_intelligence" / "views.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("def _safe_csv_cell(", meeting_views)
+        self.assertIn('("=", "+", "-", "@", "\\t", "\\r")', meeting_views)
+
+        int_views = (REPO_ROOT / "backend" / "apps" / "integrations" / "views.py").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("encryption_key_configured", int_views)
+        self.assertIn("PROVIDER_CATEGORIES", int_views)
+        self.assertIn("class WebhookRotateSecretView", int_views)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,8 +1,11 @@
+import csv
+import io
 from datetime import date
 
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Avg, Count, Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -179,6 +182,30 @@ class MeetingMinutesListCreateView(APIView):
         minutes = serializer.save(meeting=meeting, created_by=actor)
         log_activity(meeting, actor, "minutes_created", {"minutes_id": minutes.id})
         return Response(MeetingMinutesSerializer(minutes).data, status=status.HTTP_201_CREATED)
+
+
+class AllMeetingMinutesListView(APIView):
+    def get(self, request):
+        expected_org_id = None
+        raw_org = request.query_params.get("organization")
+        if raw_org:
+            try:
+                expected_org_id = int(raw_org)
+            except (TypeError, ValueError):
+                return Response({"message": "Invalid organization id."}, status=status.HTTP_400_BAD_REQUEST)
+        actor = resolve_actor(request, expected_org_id)
+        if not actor:
+            return Response({"message": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+        qs = (
+            MeetingMinutes.objects.filter(meeting__organization_id=actor.organization_id)
+            .select_related("meeting", "created_by", "created_by__employee")
+            .order_by("-updated_at", "-id")
+        )
+        raw_status = request.query_params.get("status")
+        if raw_status:
+            qs = qs.filter(status=str(raw_status).upper())
+        rows = list(qs)
+        return Response({"count": len(rows), "results": MeetingMinutesSerializer(rows, many=True).data})
 
 
 class MeetingMinutesDetailView(APIView):
@@ -358,6 +385,25 @@ class MeetingActionItemListCreateView(APIView):
         return Response(MeetingActionItemSerializer(item).data, status=status.HTTP_201_CREATED)
 
 
+class MeetingActionItemDetailView(APIView):
+    def patch(self, request, pk):
+        item = (
+            MeetingActionItem.objects.select_related("meeting", "linked_task", "assigned_to", "assigned_to__employee")
+            .filter(pk=pk)
+            .first()
+        )
+        if not item:
+            return Response({"message": "Action item not found."}, status=status.HTTP_404_NOT_FOUND)
+        actor = resolve_actor(request, item.meeting.organization_id)
+        if not actor:
+            return Response({"message": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+        serializer = MeetingActionItemSerializer(item, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        updated = serializer.save()
+        log_activity(item.meeting, actor, "action_item_updated", {"action_item_id": item.id})
+        return Response(MeetingActionItemSerializer(updated).data)
+
+
 class MeetingActionItemCreateTaskView(APIView):
     def post(self, request, pk):
         with transaction.atomic():
@@ -438,6 +484,47 @@ class MeetingAttendanceView(APIView):
         rec.save()
         log_activity(meeting, actor, "attendance_updated", {"participant_id": participant.id, "status": next_status})
         return Response(MeetingAttendanceSerializer(rec).data)
+
+
+def _safe_csv_cell(value):
+    text = "" if value is None else str(value)
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + text
+    return text
+
+
+class MeetingAttendanceExportView(APIView):
+    def get(self, request, pk):
+        meeting = CalendarEvent.objects.filter(pk=pk).first()
+        if not meeting:
+            return Response({"message": "Meeting not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not resolve_actor(request, meeting.organization_id):
+            return Response({"message": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+        participants = EventParticipant.objects.filter(event=meeting).select_related(
+            "organization_membership", "organization_membership__employee"
+        )
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["Meeting ID", "Meeting Title", "Member ID", "Participant", "Invitation Status", "Attendance Status", "Notes", "Recorded At"])
+        for p in participants:
+            rec, _ = MeetingAttendanceRecord.objects.get_or_create(
+                participant=p,
+                defaults={"attendance_status": p.invitation_status if p.invitation_status != "PENDING" else AttendanceStatus.INVITED},
+            )
+            member = p.organization_membership
+            writer.writerow([
+                _safe_csv_cell(meeting.id),
+                _safe_csv_cell(meeting.title),
+                _safe_csv_cell(p.organization_membership_id or ""),
+                _safe_csv_cell(member.full_name if member else ""),
+                _safe_csv_cell(p.invitation_status),
+                _safe_csv_cell(rec.attendance_status),
+                _safe_csv_cell(rec.notes),
+                _safe_csv_cell(rec.recorded_at.isoformat() if rec.recorded_at else ""),
+            ])
+        response = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = f'attachment; filename="meeting-{int(pk)}-attendance.csv"'
+        return response
 
 
 class MeetingActivityListView(APIView):

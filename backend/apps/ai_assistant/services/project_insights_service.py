@@ -1,5 +1,6 @@
 """AI Project Intelligence clearly separating verified facts, metrics, interpretations, and suggestions."""
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.ai_assistant.services.gemini_service import generate_text
 from apps.ai_assistant.services.prompt_builder import SYSTEM_GUARD, build_context_prompt
@@ -9,7 +10,9 @@ from apps.tasks.models import Task
 
 
 def build_project_metrics(actor, project_id: int) -> dict:
-    project = Project.objects.get(pk=project_id, organization_id=actor.organization_id)
+    project = Project.objects.filter(pk=project_id, organization_id=actor.organization_id).first()
+    if not project:
+        raise NotFound("Project not found.")
     qs = Task.objects.filter(project_id=project.id, organization_id=actor.organization_id)
     total = qs.count()
     done = qs.filter(status="done").count()

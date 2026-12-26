@@ -1,4 +1,7 @@
 """DRF API views for Phase 17 AI-Powered TeamFlow Assistant."""
+import os
+
+from django.conf import settings
 from django.db.models import Sum
 from rest_framework import status
 from rest_framework.exceptions import NotFound
@@ -19,7 +22,12 @@ from apps.ai_assistant.serializers import (
 )
 from apps.ai_assistant.services.assistant_service import send_chat_message
 from apps.ai_assistant.services.document_ai_service import summarize_document
-from apps.ai_assistant.services.gemini_service import GeminiServiceError, generate_text
+from apps.ai_assistant.services.gemini_service import (
+    GeminiServiceError,
+    generate_text,
+    get_configured_model,
+    is_ai_enabled,
+)
 from apps.ai_assistant.services.meeting_ai_service import generate_meeting_agenda, summarize_meeting
 from apps.ai_assistant.services.prompt_builder import SYSTEM_GUARD, wrap_untrusted
 from apps.ai_assistant.services.project_insights_service import analyze_project, build_project_metrics
@@ -35,6 +43,20 @@ def _handle_gemini_error(exc: GeminiServiceError):
         {"status": "error", "code": exc.error_code, "message": exc.message},
         status=exc.status_code,
     )
+
+
+class AIStatusView(APIView):
+    def get(self, request):
+        resolve_actor(request)
+        api_key = getattr(settings, "GEMINI_API_KEY", "") or os.environ.get("GEMINI_API_KEY", "")
+        enabled = is_ai_enabled()
+        return Response(
+            {
+                "enabled": enabled,
+                "configured": bool(enabled and api_key),
+                "model": get_configured_model(),
+            }
+        )
 
 
 class AIConversationListCreateView(APIView):

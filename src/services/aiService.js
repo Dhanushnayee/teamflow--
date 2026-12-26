@@ -6,23 +6,23 @@ function headers(actorId = DEMO_ACTOR_ID) {
 }
 
 export async function getAiStatus(signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get('/ai/status', { headers: headers(actorId), signal });
+  const res = await apiClient.get('/ai/status/', { headers: headers(actorId), signal });
   return res.data;
 }
 
 // Conversations
 export async function listAiConversations(params = {}, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get('/ai/conversations', { params, headers: headers(actorId), signal });
+  const res = await apiClient.get('/ai/conversations/', { params, headers: headers(actorId), signal });
   return res.data;
 }
 
 export async function createAiConversation(payload = {}, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post('/ai/conversations', payload, { headers: headers(actorId) });
+  const res = await apiClient.post('/ai/conversations/', payload, { headers: headers(actorId) });
   return res.data;
 }
 
 export async function getAiConversation(conversationId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/ai/conversations/${conversationId}`, {
+  const res = await apiClient.get(`/ai/conversations/${conversationId}/`, {
     headers: headers(actorId),
     signal,
   });
@@ -30,19 +30,19 @@ export async function getAiConversation(conversationId, signal, actorId = DEMO_A
 }
 
 export async function updateAiConversation(conversationId, payload, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.patch(`/ai/conversations/${conversationId}`, payload, {
+  const res = await apiClient.patch(`/ai/conversations/${conversationId}/`, payload, {
     headers: headers(actorId),
   });
   return res.data;
 }
 
 export async function deleteAiConversation(conversationId, actorId = DEMO_ACTOR_ID) {
-  await apiClient.delete(`/ai/conversations/${conversationId}`, { headers: headers(actorId) });
+  await apiClient.delete(`/ai/conversations/${conversationId}/`, { headers: headers(actorId) });
 }
 
 export async function sendAiMessage(conversationId, content, actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    `/ai/conversations/${conversationId}/messages`,
+    `/ai/conversations/${conversationId}/messages/`,
     { content },
     { headers: headers(actorId), timeout: 65000 }
   );
@@ -54,7 +54,7 @@ export async function streamAiMessage(
   content,
   { onDelta, onDone, onError, signal, actorId = DEMO_ACTOR_ID } = {}
 ) {
-  const response = await fetch(`/api/ai/conversations/${conversationId}/messages/stream`, {
+  const response = await fetch(`/api/ai/conversations/${conversationId}/messages/stream/`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -97,23 +97,23 @@ export async function streamAiMessage(
 
 // Tasks
 export async function getAiTaskSuggestions(signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get('/ai/tasks/suggestions', { headers: headers(actorId), signal });
+  const res = await apiClient.get('/ai/tasks/suggestions/', { headers: headers(actorId), signal });
   return res.data;
 }
 
 export async function parseAiTask(prompt, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post('/ai/tasks/parse', { prompt }, { headers: headers(actorId), timeout: 65000 });
+  const res = await apiClient.post('/ai/tasks/parse/', { prompt }, { headers: headers(actorId), timeout: 65000 });
   return res.data;
 }
 
 export async function previewAiTask(draft, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.post('/ai/tasks/preview', draft, { headers: headers(actorId) });
+  const res = await apiClient.post('/ai/tasks/preview/', draft, { headers: headers(actorId) });
   return res.data;
 }
 
 export async function executeAiTask(preview, confirmed, actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    '/ai/tasks/execute',
+    '/ai/tasks/execute/',
     { preview, confirmed },
     { headers: headers(actorId) }
   );
@@ -123,7 +123,7 @@ export async function executeAiTask(preview, confirmed, actorId = DEMO_ACTOR_ID)
 // Meetings
 export async function summarizeMeetingWithAi(meetingId, actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    `/ai/meetings/${meetingId}/summarize`,
+    `/ai/meetings/${meetingId}/summarize/`,
     {},
     { headers: headers(actorId), timeout: 65000 }
   );
@@ -132,7 +132,7 @@ export async function summarizeMeetingWithAi(meetingId, actorId = DEMO_ACTOR_ID)
 
 export async function generateAgendaWithAi(meetingId, topics = '', actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    `/ai/meetings/${meetingId}/agenda`,
+    `/ai/meetings/${meetingId}/agenda/`,
     { topics },
     { headers: headers(actorId), timeout: 65000 }
   );
@@ -141,7 +141,7 @@ export async function generateAgendaWithAi(meetingId, topics = '', actorId = DEM
 
 // Projects
 export async function getAiProjectInsights(projectId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/ai/projects/${projectId}/insights`, {
+  const res = await apiClient.get(`/ai/projects/${projectId}/insights/`, {
     headers: headers(actorId),
     signal,
   });
@@ -150,7 +150,7 @@ export async function getAiProjectInsights(projectId, signal, actorId = DEMO_ACT
 
 export async function analyzeProjectWithAi(projectId, actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    `/ai/projects/${projectId}/analyze`,
+    `/ai/projects/${projectId}/analyze/`,
     {},
     { headers: headers(actorId), timeout: 65000 }
   );
@@ -159,7 +159,7 @@ export async function analyzeProjectWithAi(projectId, actorId = DEMO_ACTOR_ID) {
 
 // Workload
 export async function getAiTeamInsights(teamId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/ai/teams/${teamId}/insights`, {
+  const res = await apiClient.get(`/ai/teams/${teamId}/insights/`, {
     headers: headers(actorId),
     signal,
   });
@@ -167,7 +167,7 @@ export async function getAiTeamInsights(teamId, signal, actorId = DEMO_ACTOR_ID)
 }
 
 export async function getAiEmployeeWorkload(employeeId, signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get(`/ai/employees/${employeeId}/workload-insights`, {
+  const res = await apiClient.get(`/ai/employees/${employeeId}/workload-insights/`, {
     headers: headers(actorId),
     signal,
   });
@@ -177,7 +177,7 @@ export async function getAiEmployeeWorkload(employeeId, signal, actorId = DEMO_A
 // Documents
 export async function summarizeFileWithAi(fileId, actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    `/ai/files/${fileId}/summarize`,
+    `/ai/files/${fileId}/summarize/`,
     {},
     { headers: headers(actorId), timeout: 65000 }
   );
@@ -186,7 +186,7 @@ export async function summarizeFileWithAi(fileId, actorId = DEMO_ACTOR_ID) {
 
 export async function askFileWithAi(fileId, question, actorId = DEMO_ACTOR_ID) {
   const res = await apiClient.post(
-    `/ai/files/${fileId}/ask`,
+    `/ai/files/${fileId}/ask/`,
     { question },
     { headers: headers(actorId), timeout: 65000 }
   );
@@ -195,6 +195,6 @@ export async function askFileWithAi(fileId, question, actorId = DEMO_ACTOR_ID) {
 
 // Usage
 export async function getAiUsage(signal, actorId = DEMO_ACTOR_ID) {
-  const res = await apiClient.get('/ai/usage', { headers: headers(actorId), signal });
+  const res = await apiClient.get('/ai/usage/', { headers: headers(actorId), signal });
   return res.data;
 }

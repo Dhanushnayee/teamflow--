@@ -352,6 +352,33 @@ class TaskTemplateDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class TaskTemplateDuplicateView(APIView):
+    def post(self, request, tpl_id):
+        tpl = get_object_or_404(TaskTemplate, pk=tpl_id)
+        actor = resolve_chat_actor(request, tpl.organization_id)
+        _assert_same_org(actor, tpl.organization_id)
+        base_name = f"{tpl.name} (Copy)"[:120]
+        candidate = base_name
+        suffix = 2
+        while TaskTemplate.objects.filter(organization=tpl.organization, name__iexact=candidate).exists():
+            candidate = f"{tpl.name} (Copy {suffix})"[:120]
+            suffix += 1
+        clone = TaskTemplate.objects.create(
+            organization=tpl.organization,
+            name=candidate,
+            category=tpl.category,
+            description=tpl.description,
+            default_priority=tpl.default_priority,
+            default_status=tpl.default_status,
+            default_assignee_rule=tpl.default_assignee_rule,
+            estimated_hours=tpl.estimated_hours,
+            checklist_items=list(tpl.checklist_items or []),
+            default_tags=list(tpl.default_tags or []),
+            created_by=actor,
+        )
+        return Response(TaskTemplateSerializer(clone).data, status=status.HTTP_201_CREATED)
+
+
 class TaskTemplateCreateTaskView(APIView):
     @transaction.atomic
     def post(self, request, tpl_id):

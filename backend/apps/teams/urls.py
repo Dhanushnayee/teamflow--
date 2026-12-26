@@ -6,6 +6,7 @@ from .views import (
     TeamListCreateView,
     TeamMemberDetailView,
     TeamMemberListCreateView,
+    TeamMembershipListView,
     TeamOverviewView,
     TeamStatisticsView,
     TeamWorkloadView,
@@ -13,6 +14,7 @@ from .views import (
 
 urlpatterns = [
     path("overview/", TeamOverviewView.as_view(), name="team-overview"),
+    path("memberships/", TeamMembershipListView.as_view(), name="team-membership-list"),
     path("", TeamListCreateView.as_view(), name="team-list-create"),
     path("<int:pk>/", TeamDetailView.as_view(), name="team-detail"),
     path("<int:pk>/members/", TeamMemberListCreateView.as_view(), name="team-member-list-create"),

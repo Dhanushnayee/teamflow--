@@ -164,7 +164,7 @@ export async function searchChat(query, organizationId, actorId = 1, signal) {
 
 export async function togglePinMessage(messageId, actorId = 1) {
   const response = await apiClient.post(
-    `/chat/messages/${messageId}/pin`,
+    `/chat/messages/${messageId}/pin/`,
     {},
     { headers: actorHeaders(actorId) }
   );
@@ -172,7 +172,7 @@ export async function togglePinMessage(messageId, actorId = 1) {
 }
 
 export async function listDiscussionThreads(conversationId, params = {}, actorId = 1, signal) {
-  const response = await apiClient.get(`/chat/conversations/${conversationId}/threads`, {
+  const response = await apiClient.get(`/chat/conversations/${conversationId}/threads/`, {
     params,
     headers: actorHeaders(actorId),
     signal,

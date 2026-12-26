@@ -3,6 +3,7 @@ from django.urls import path
 from apps.ai_assistant import views
 
 urlpatterns = [
+    path("status/", views.AIStatusView.as_view(), name="ai-status"),
     path("conversations/", views.AIConversationListCreateView.as_view(), name="ai-conversations"),
     path("conversations/<int:pk>/", views.AIConversationDetailView.as_view(), name="ai-conversation-detail"),
     path("conversations/<int:pk>/messages/", views.AIConversationMessageView.as_view(), name="ai-conversation-messages"),

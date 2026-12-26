@@ -17,8 +17,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.organizations.models import OrganizationMembership
-from apps.projects.models import ProjectMembership
-from apps.teams.models import TeamMembership
+from apps.projects.models import Project, ProjectMembership
+from apps.teams.models import Team, TeamMembership
 
 from .models import (
     Whiteboard,
@@ -53,8 +53,35 @@ ALLOWED_ASSET_TYPES = {
     "image/webp": ".webp",
     "image/gif": ".gif",
 }
+ALLOWED_BACKGROUNDS = {"dots", "grid", "blank", "lines"}
 MAX_ASSET_BYTES = 5 * 1024 * 1024
 SAFE_OBJ_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+
+
+def _parse_optional_int(raw_value, field_name):
+    if raw_value in (None, ""):
+        return None, None
+    try:
+        parsed = int(raw_value)
+    except (TypeError, ValueError):
+        return None, f"Invalid {field_name} ID."
+    if parsed <= 0:
+        return None, f"Invalid {field_name} ID."
+    return parsed, None
+
+
+def _resolve_org_team_and_project(organization_id, raw_team, raw_project):
+    team_id, team_err = _parse_optional_int(raw_team, "team")
+    if team_err:
+        return None, None, team_err
+    project_id, project_err = _parse_optional_int(raw_project, "project")
+    if project_err:
+        return None, None, project_err
+    if team_id is not None and not Team.objects.filter(pk=team_id, organization_id=organization_id).exists():
+        return None, None, "Selected team does not exist in this organization."
+    if project_id is not None and not Project.objects.filter(pk=project_id, organization_id=organization_id).exists():
+        return None, None, "Selected project does not exist in this organization."
+    return team_id, project_id, None
 
 
 def _asset_root() -> Path:
@@ -64,12 +91,14 @@ def _asset_root() -> Path:
 
 
 def _serialize_board_detail(board: Whiteboard, membership):
+    objects_qs = list(board.objects.all().order_by("z_index", "id"))
     data = WhiteboardListSerializer(board).data
+    data["object_count"] = len(objects_qs)
     data["my_role"] = get_board_access_role(board, membership)
     data["viewport"] = board.viewport or {"x": 0, "y": 0, "zoom": 1}
-    data["objects"] = WhiteboardObjectSerializer(board.objects.all().order_by("z_index", "id"), many=True).data
+    data["objects"] = WhiteboardObjectSerializer(objects_qs, many=True).data
     data["collaborators"] = WhiteboardCollaboratorSerializer(
-        board.collaborators.select_related("member").all(), many=True
+        board.collaborators.select_related("member", "member__employee").all(), many=True
     ).data
     return data
 
@@ -78,7 +107,7 @@ def _accessible_boards_qs(membership):
     base = Whiteboard.objects.filter(
         organization_id=membership.organization_id,
         is_archived=False,
-    ).select_related("owner", "team", "project")
+    ).select_related("owner", "owner__employee", "team", "project")
     if membership.role in ADMIN_ROLES:
         return base.annotate(object_count=Count("objects"))
     team_ids = list(TeamMembership.objects.filter(organization_membership=membership).values_list("team_id", flat=True))
@@ -176,11 +205,15 @@ class WhiteboardListCreateView(APIView):
         visibility = request.query_params.get("visibility")
         if visibility:
             qs = qs.filter(visibility=visibility)
-        team_id = request.query_params.get("team")
-        if team_id:
+        team_id, team_err = _parse_optional_int(request.query_params.get("team"), "team")
+        if team_err:
+            return Response({"status": "error", "message": team_err}, status=400)
+        if team_id is not None:
             qs = qs.filter(team_id=team_id)
-        project_id = request.query_params.get("project")
-        if project_id:
+        project_id, project_err = _parse_optional_int(request.query_params.get("project"), "project")
+        if project_err:
+            return Response({"status": "error", "message": project_err}, status=400)
+        if project_id is not None:
             qs = qs.filter(project_id=project_id)
         rows = list(qs[:200])
         return Response({"count": len(rows), "results": WhiteboardListSerializer(rows, many=True).data})
@@ -196,6 +229,17 @@ class WhiteboardListCreateView(APIView):
         visibility = request.data.get("visibility") or WhiteboardVisibility.ORGANIZATION
         if visibility not in dict(WhiteboardVisibility.choices):
             return Response({"status": "error", "message": "Invalid visibility setting."}, status=400)
+        background = str(request.data.get("background") or "dots").strip().lower()
+        if background not in ALLOWED_BACKGROUNDS:
+            return Response({"status": "error", "message": "Invalid canvas background."}, status=400)
+
+        team_id, project_id, ref_err = _resolve_org_team_and_project(
+            membership.organization_id,
+            request.data.get("team"),
+            request.data.get("project"),
+        )
+        if ref_err:
+            return Response({"status": "error", "message": ref_err}, status=400)
 
         with transaction.atomic():
             board = Whiteboard.objects.create(
@@ -205,12 +249,12 @@ class WhiteboardListCreateView(APIView):
                 description=str(request.data.get("description") or "").strip(),
                 visibility=visibility,
                 category=str(request.data.get("category") or "general").strip()[:64],
-                team_id=request.data.get("team") or None,
-                project_id=request.data.get("project") or None,
-                background=request.data.get("background") or "dots",
+                team_id=team_id,
+                project_id=project_id,
+                background=background,
                 viewport={"x": 0, "y": 0, "zoom": 1},
             )
-            template_slug = request.data.get("template_slug")
+            template_slug = str(request.data.get("template_slug") or "").strip()
             if template_slug:
                 tpl = next((t for t in BUILT_IN_TEMPLATES if t["slug"] == template_slug), None)
                 if tpl:
@@ -227,6 +271,10 @@ class WhiteboardListCreateView(APIView):
                             data=obj.get("data") or {},
                             updated_by=membership,
                         )
+        board = (
+            Whiteboard.objects.select_related("owner", "owner__employee", "team", "project")
+            .get(pk=board.pk)
+        )
         return Response(_serialize_board_detail(board, membership), status=status.HTTP_201_CREATED)
 
 
@@ -234,7 +282,11 @@ class WhiteboardDetailView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request, pk):
-        board = get_object_or_404(Whiteboard, pk=pk, is_archived=False)
+        board = get_object_or_404(
+            Whiteboard.objects.select_related("owner", "owner__employee", "team", "project"),
+            pk=pk,
+            is_archived=False,
+        )
         membership = resolve_actor_membership(request, board.organization_id)
         if not can_view_board(board, membership):
             return Response({"status": "error", "message": "You do not have access to this board."}, status=403)
@@ -243,22 +295,49 @@ class WhiteboardDetailView(APIView):
         return Response(_serialize_board_detail(board, membership))
 
     def patch(self, request, pk):
-        board = get_object_or_404(Whiteboard, pk=pk, is_archived=False)
+        board = get_object_or_404(
+            Whiteboard.objects.select_related("owner", "owner__employee", "team", "project"),
+            pk=pk,
+            is_archived=False,
+        )
         membership = resolve_actor_membership(request, board.organization_id)
         if not can_edit_board(board, membership):
             return Response({"status": "error", "message": "Edit permission required."}, status=403)
-        for field in ("title", "description", "category", "background", "thumbnail_svg"):
-            if field in request.data:
-                setattr(board, field, request.data[field])
+        if "title" in request.data:
+            new_title = str(request.data["title"] or "").strip()
+            if len(new_title) < 2:
+                return Response({"status": "error", "message": "Board title must be at least 2 characters."}, status=400)
+            board.title = new_title[:180]
+        if "description" in request.data:
+            board.description = str(request.data["description"] or "").strip()
+        if "category" in request.data:
+            board.category = str(request.data["category"] or "general").strip()[:64]
+        if "background" in request.data:
+            bg = str(request.data["background"] or "").strip().lower()
+            if bg not in ALLOWED_BACKGROUNDS:
+                return Response({"status": "error", "message": "Invalid canvas background."}, status=400)
+            board.background = bg
+        if "thumbnail_svg" in request.data and isinstance(request.data["thumbnail_svg"], str):
+            board.thumbnail_svg = request.data["thumbnail_svg"]
         if "visibility" in request.data and can_manage_board(board, membership):
             vis = request.data["visibility"]
             if vis in dict(WhiteboardVisibility.choices):
                 board.visibility = vis
-        if "team" in request.data and can_manage_board(board, membership):
-            board.team_id = request.data["team"] or None
-        if "project" in request.data and can_manage_board(board, membership):
-            board.project_id = request.data["project"] or None
+        if ("team" in request.data or "project" in request.data) and can_manage_board(board, membership):
+            raw_team = request.data["team"] if "team" in request.data else board.team_id
+            raw_project = request.data["project"] if "project" in request.data else board.project_id
+            team_id, project_id, ref_err = _resolve_org_team_and_project(
+                board.organization_id, raw_team, raw_project
+            )
+            if ref_err:
+                return Response({"status": "error", "message": ref_err}, status=400)
+            board.team_id = team_id
+            board.project_id = project_id
         board.save()
+        board = (
+            Whiteboard.objects.select_related("owner", "owner__employee", "team", "project")
+            .get(pk=board.pk)
+        )
         return Response(_serialize_board_detail(board, membership))
 
     def delete(self, request, pk):

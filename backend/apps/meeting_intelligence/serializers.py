@@ -58,12 +58,14 @@ class MeetingAgendaItemSerializer(serializers.ModelSerializer):
 
 class MeetingMinutesSerializer(serializers.ModelSerializer):
     created_by_name = serializers.CharField(source="created_by.full_name", read_only=True, default=None)
+    meeting_title = serializers.CharField(source="meeting.title", read_only=True, default=None)
 
     class Meta:
         model = MeetingMinutes
         fields = [
             "id",
             "meeting",
+            "meeting_title",
             "summary",
             "discussion_points",
             "decisions_summary",

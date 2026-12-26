@@ -292,6 +292,53 @@ class TeamDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class TeamMembershipListView(APIView):
+    """List team memberships across an organization with optional team/search filters."""
+
+    def get(self, request):
+        require_permission(request, "team.view")
+        qs = TeamMembership.objects.select_related(
+            "organization_membership", "organization_membership__employee", "team"
+        )
+        org_id = request.query_params.get("organization")
+        if org_id:
+            if not str(org_id).isdigit():
+                return Response(
+                    _format_validation_errors({"organization": ["Invalid organization ID."]}),
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qs = qs.filter(team__organization_id=int(org_id))
+
+        team_id = request.query_params.get("team")
+        if team_id and str(team_id).lower() != "all":
+            if not str(team_id).isdigit():
+                return Response(
+                    _format_validation_errors({"team": ["Invalid team ID."]}),
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qs = qs.filter(team_id=int(team_id))
+
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(organization_membership__employee_code__icontains=search)
+                | Q(organization_membership__job_title__icontains=search)
+                | Q(organization_membership__department__icontains=search)
+                | Q(organization_membership__employee__first_name__icontains=search)
+                | Q(organization_membership__employee__last_name__icontains=search)
+                | Q(organization_membership__employee__email__icontains=search)
+                | Q(team__name__icontains=search)
+            )
+
+        rows = list(qs.order_by("team__name", "id"))
+        return Response(
+            {
+                "count": len(rows),
+                "results": TeamMembershipSerializer(rows, many=True).data,
+            }
+        )
+
+
 class TeamMemberListCreateView(APIView):
     def get(self, request, pk):
         require_permission(request, "team.view")

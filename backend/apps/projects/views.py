@@ -395,6 +395,29 @@ class ProjectMemberDetailView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class MilestoneListView(APIView):
+    """List delivery milestones across active organization projects."""
+
+    def get(self, request):
+        require_permission(request, "project.view")
+        qs = Milestone.objects.select_related("project").filter(project__archived=False)
+        org_id = request.query_params.get("organization")
+        if org_id:
+            if not str(org_id).isdigit():
+                return Response(
+                    _error_payload("Invalid organization ID.", {"organization": ["Must be an integer."]}),
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qs = qs.filter(project__organization_id=int(org_id))
+        rows = list(qs.order_by("due_date", "id"))
+        return Response(
+            {
+                "count": len(rows),
+                "results": MilestoneSerializer(rows, many=True).data,
+            }
+        )
+
+
 class ProjectMilestoneListCreateView(APIView):
     def get(self, request, pk):
         require_permission(request, "project.view")

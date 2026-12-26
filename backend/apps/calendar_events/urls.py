@@ -26,6 +26,7 @@ urlpatterns = [
     path("my-events/", ScopedCalendarView.as_view(scope="my"), name="calendar-my-events"),
     path("team-events/", ScopedCalendarView.as_view(scope="team"), name="calendar-team-events"),
     path("project-events/", ScopedCalendarView.as_view(scope="project"), name="calendar-project-events"),
+    path("organization-events/", ScopedCalendarView.as_view(scope="organization"), name="calendar-organization-events"),
     path("reminders/", ReminderListCreateView.as_view(), name="calendar-reminder-list"),
     path("reminders/<int:pk>/", ReminderDetailView.as_view(), name="calendar-reminder-detail"),
     path("search/", CalendarSearchView.as_view(), name="calendar-search"),

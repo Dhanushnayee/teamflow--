@@ -95,10 +95,12 @@ class MessageReadReceiptSerializer(serializers.ModelSerializer):
 
 class MessageSerializer(serializers.ModelSerializer):
     sender_detail = MemberSummarySerializer(source="sender", read_only=True)
+    sender_name = serializers.SerializerMethodField()
     attachments = MessageAttachmentSerializer(many=True, read_only=True)
     read_receipts = MessageReadReceiptSerializer(many=True, read_only=True)
     is_deleted = serializers.BooleanField(read_only=True)
     content = serializers.SerializerMethodField()
+    reply_count = serializers.IntegerField(read_only=True, default=0)
 
     class Meta:
         model = Message
@@ -106,7 +108,12 @@ class MessageSerializer(serializers.ModelSerializer):
             "id",
             "conversation",
             "sender",
+            "sender_name",
             "sender_detail",
+            "parent_message",
+            "topic",
+            "is_pinned",
+            "reply_count",
             "message_type",
             "content",
             "edited_at",
@@ -121,11 +128,20 @@ class MessageSerializer(serializers.ModelSerializer):
             "id",
             "conversation",
             "sender",
+            "sender_name",
+            "is_pinned",
+            "reply_count",
             "edited_at",
             "deleted_at",
             "created_at",
             "updated_at",
         )
+
+    def get_sender_name(self, obj):
+        if not obj.sender_id:
+            return "Member"
+        emp = obj.sender.employee
+        return emp.get_full_name().strip() or emp.username or obj.sender.employee_code
 
     def get_content(self, obj):
         if obj.deleted_at is not None:
@@ -139,6 +155,8 @@ class MessageWriteSerializer(serializers.Serializer):
         choices=MessageType.choices, required=False, default=MessageType.TEXT
     )
     has_attachment = serializers.BooleanField(required=False, default=False)
+    topic = serializers.CharField(required=False, allow_blank=True, default="", max_length=80)
+    parent_message = serializers.IntegerField(required=False, allow_null=True, default=None)
 
     def validate(self, attrs):
         content = (attrs.get("content") or "").strip()
@@ -147,6 +165,7 @@ class MessageWriteSerializer(serializers.Serializer):
                 {"content": "Message cannot be empty unless it includes an attachment."}
             )
         attrs["content"] = content
+        attrs["topic"] = (attrs.get("topic") or "").strip()[:80]
         return attrs
 
 

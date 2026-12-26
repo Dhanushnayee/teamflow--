@@ -1,3 +1,4 @@
+from django.db.models import Count, Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -220,9 +221,22 @@ class ConversationMessageListCreateView(APIView):
         serializer = MessageWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        parent_message = None
+        parent_id = serializer.validated_data.get("parent_message")
+        if parent_id is not None:
+            parent_message = Message.objects.filter(
+                pk=parent_id, conversation=conversation, deleted_at__isnull=True
+            ).first()
+            if not parent_message:
+                raise ValidationError(
+                    {"parent_message": "Parent message not found in this conversation."}
+                )
+
         msg = Message.objects.create(
             conversation=conversation,
             sender=actor,
+            parent_message=parent_message,
+            topic=serializer.validated_data.get("topic") or "",
             message_type=serializer.validated_data["message_type"],
             content=serializer.validated_data["content"],
         )
@@ -232,6 +246,57 @@ class ConversationMessageListCreateView(APIView):
         payload = MessageSerializer(msg).data
         broadcast_to_group(conversation_group_name(conversation.id), "message.created", payload)
         return Response(payload, status=status.HTTP_201_CREATED)
+
+
+class ConversationThreadListView(APIView):
+    def get(self, request, pk):
+        conversation = get_object_or_404(Conversation, pk=pk)
+        actor = resolve_chat_actor(request, conversation.organization_id)
+        assert_can_access_conversation(conversation, actor)
+
+        qs = (
+            conversation.messages.filter(deleted_at__isnull=True)
+            .select_related("sender", "sender__employee")
+            .prefetch_related(
+                "attachments",
+                "read_receipts",
+                "read_receipts__organization_membership",
+                "read_receipts__organization_membership__employee",
+            )
+            .annotate(reply_count=Count("replies", filter=Q(replies__deleted_at__isnull=True)))
+            .order_by("created_at", "id")
+        )
+        topic = (request.query_params.get("topic") or "").strip()
+        if topic:
+            qs = qs.filter(topic__icontains=topic)
+        query = (request.query_params.get("q") or "").strip()
+        if query:
+            qs = qs.filter(Q(content__icontains=query) | Q(topic__icontains=query))
+        pinned = (request.query_params.get("pinned") or "").strip().lower()
+        if pinned in {"1", "true", "yes"}:
+            qs = qs.filter(is_pinned=True)
+
+        rows = list(qs[:200])
+        return Response(
+            {
+                "count": len(rows),
+                "results": MessageSerializer(rows, many=True).data,
+            }
+        )
+
+
+class MessagePinToggleView(APIView):
+    def post(self, request, pk):
+        msg = get_object_or_404(Message.objects.select_related("conversation"), pk=pk)
+        actor = resolve_chat_actor(request, msg.conversation.organization_id)
+        assert_can_access_conversation(msg.conversation, actor)
+
+        msg.is_pinned = not msg.is_pinned
+        msg.save(update_fields=["is_pinned", "updated_at"])
+
+        payload = MessageSerializer(msg).data
+        broadcast_to_group(conversation_group_name(msg.conversation_id), "message.updated", payload)
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class MessageDetailView(APIView):

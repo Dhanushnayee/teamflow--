@@ -272,6 +272,15 @@ class Message(models.Model):
         blank=True,
         related_name="sent_chat_messages",
     )
+    parent_message = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="replies",
+    )
+    topic = models.CharField(max_length=80, blank=True, default="", db_index=True)
+    is_pinned = models.BooleanField(default=False, db_index=True)
     message_type = models.CharField(
         max_length=16,
         choices=MessageType.choices,
@@ -311,6 +320,11 @@ class Message(models.Model):
             if self.sender.organization_id != self.conversation.organization_id:
                 raise ValidationError(
                     {"sender": "Sender must belong to the same organization as the conversation."}
+                )
+        if self.parent_message_id and self.conversation_id:
+            if self.parent_message.conversation_id != self.conversation_id:
+                raise ValidationError(
+                    {"parent_message": "Parent message must belong to the same conversation."}
                 )
 
     def save(self, *args, **kwargs):
