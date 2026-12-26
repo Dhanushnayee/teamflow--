@@ -13,7 +13,7 @@ class SearchAppTests(TestCase):
         self.other_org = Organization.objects.create(name="Other Corp", email="other@test.local")
         self.admin = OrganizationMembership.objects.create(
             organization=self.org,
-            employee_id="SR-1",
+            employee_code="SR-1",
             full_name="Alice Search",
             email="alice@search.local",
             role="organization_admin",
@@ -22,7 +22,7 @@ class SearchAppTests(TestCase):
         )
         self.member = OrganizationMembership.objects.create(
             organization=self.org,
-            employee_id="SR-2",
+            employee_code="SR-2",
             full_name="Bob Member",
             email="bob@search.local",
             role="employee",
@@ -31,7 +31,7 @@ class SearchAppTests(TestCase):
         )
         self.outsider = OrganizationMembership.objects.create(
             organization=self.other_org,
-            employee_id="OT-1",
+            employee_code="OT-1",
             full_name="Eve Outside",
             email="eve@other.local",
             role="organization_admin",

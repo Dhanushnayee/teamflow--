@@ -15,6 +15,7 @@ from .services import unread_count_for_participant
 
 
 class MemberSummarySerializer(serializers.ModelSerializer):
+    employee_id = serializers.CharField(source="employee_code", read_only=True)
     full_name = serializers.SerializerMethodField()
     email = serializers.SerializerMethodField()
 
@@ -33,7 +34,7 @@ class MemberSummarySerializer(serializers.ModelSerializer):
 
     def get_full_name(self, obj):
         name = obj.employee.get_full_name().strip() if obj.employee_id else ""
-        return name or obj.employee.username or obj.employee_id
+        return name or obj.employee.username or obj.employee_code
 
     def get_email(self, obj):
         return obj.employee.email if obj.employee_id else ""
@@ -89,7 +90,7 @@ class MessageReadReceiptSerializer(serializers.ModelSerializer):
 
     def get_member_name(self, obj):
         emp = obj.organization_membership.employee
-        return emp.get_full_name().strip() or emp.username or obj.organization_membership.employee_id
+        return emp.get_full_name().strip() or emp.username or obj.organization_membership.employee_code
 
 
 class MessageSerializer(serializers.ModelSerializer):

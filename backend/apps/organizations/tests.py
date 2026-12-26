@@ -84,6 +84,10 @@ class OrganizationApiTests(TestCase):
         )
         self.assertEqual(add_res.status_code, status.HTTP_201_CREATED)
         membership_id = add_res.data["id"]
+        self.assertEqual(add_res.data["employee_id"], "EMP-101")
+        self.assertEqual(
+            OrganizationMembership.objects.get(pk=membership_id).employee_code, "EMP-101"
+        )
 
         dup_res = self.client.post(
             f"/api/organizations/{self.org.id}/employees/",

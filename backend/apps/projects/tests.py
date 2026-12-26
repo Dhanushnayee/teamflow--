@@ -25,7 +25,7 @@ class ProjectManagementAPITests(TestCase):
         self.emp_a1 = OrganizationMembership.objects.create(
             organization=self.org_a,
             employee=u1,
-            employee_id="A-101",
+            employee_code="A-101",
             department="Product",
             job_title="PM",
             role=OrganizationRole.PROJECT_MANAGER,
@@ -33,7 +33,7 @@ class ProjectManagementAPITests(TestCase):
         self.emp_a2 = OrganizationMembership.objects.create(
             organization=self.org_a,
             employee=u2,
-            employee_id="A-102",
+            employee_code="A-102",
             department="Engineering",
             job_title="Developer",
             role=OrganizationRole.EMPLOYEE,
@@ -41,7 +41,7 @@ class ProjectManagementAPITests(TestCase):
         self.emp_b1 = OrganizationMembership.objects.create(
             organization=self.org_b,
             employee=ub,
-            employee_id="B-101",
+            employee_code="B-101",
             department="Engineering",
             job_title="Developer",
             role=OrganizationRole.EMPLOYEE,

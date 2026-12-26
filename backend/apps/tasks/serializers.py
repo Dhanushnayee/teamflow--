@@ -21,6 +21,7 @@ class TaskTagSerializer(serializers.ModelSerializer):
 
 
 class MembershipSummarySerializer(serializers.ModelSerializer):
+    employee_id = serializers.CharField(source="employee_code", read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
 
     class Meta:

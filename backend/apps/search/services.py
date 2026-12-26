@@ -394,7 +394,7 @@ def search_employees(actor, query="", params=None, paginate=True):
             | Q(email__icontains=query)
         )
         if actor.role in {"organization_admin", "project_manager", "team_lead"}:
-            q_filter |= Q(employee_id__icontains=query)
+            q_filter |= Q(employee_code__icontains=query)
         qs = qs.filter(q_filter)
     department = params.get("department")
     if department:
@@ -438,7 +438,7 @@ def search_employees(actor, query="", params=None, paginate=True):
             "department": emp.department,
             "role": emp.role,
             "status": emp.status,
-            "employee_id": emp.employee_id if can_view_employee_id(actor, emp) else None,
+            "employee_id": emp.employee_code if can_view_employee_id(actor, emp) else None,
             "joined_at": emp.joined_at.isoformat() if emp.joined_at else None,
             "teams": [tm.team.name for tm in emp.team_memberships.all()],
             "url": f"/organization/employees/{emp.id}",

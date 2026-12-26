@@ -346,7 +346,7 @@ class ProjectMemberListCreateView(APIView):
                 record_project_activity(
                     project,
                     "member_added",
-                    f"Added {emp.employee_id} to {project.project_key}.",
+                    f"Added {emp.employee_code} to {project.project_key}.",
                 )
         except IntegrityError:
             return Response(
@@ -379,7 +379,7 @@ class ProjectMemberDetailView(APIView):
         record_project_activity(
             project,
             "member_updated",
-            f"Updated role for {membership.organization_membership.employee_id} to {membership.get_role_display()}.",
+            f"Updated role for {membership.organization_membership.employee_code} to {membership.get_role_display()}.",
         )
         return Response(ProjectMembershipSerializer(membership).data)
 
@@ -387,7 +387,7 @@ class ProjectMemberDetailView(APIView):
         require_permission(request, "project.member_manage")
         project = get_object_or_404(Project, pk=pk)
         membership = get_object_or_404(ProjectMembership, pk=member_id, project=project)
-        emp_code = membership.organization_membership.employee_id
+        emp_code = membership.organization_membership.employee_code
         membership.delete()
         record_project_activity(
             project, "member_removed", f"Removed {emp_code} from {project.project_key}."

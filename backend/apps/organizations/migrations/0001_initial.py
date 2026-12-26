@@ -105,7 +105,7 @@ class Migration(migrations.Migration):
                         verbose_name="ID",
                     ),
                 ),
-                ("employee_id", models.CharField(db_index=True, max_length=40)),
+                ("employee_code", models.CharField(db_index=True, max_length=40)),
                 ("phone", models.CharField(blank=True, default="", max_length=40)),
                 (
                     "role",
@@ -158,7 +158,7 @@ class Migration(migrations.Migration):
             ],
             options={
                 "db_table": "teamflow_organization_memberships",
-                "ordering": ["-joined_at", "employee_id"],
+                "ordering": ["-joined_at", "employee_code"],
             },
         ),
         migrations.AddIndex(
@@ -200,7 +200,7 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="organizationmembership",
             constraint=models.UniqueConstraint(
-                fields=("organization", "employee_id"),
+                fields=("organization", "employee_code"),
                 name="tf_unique_org_employee_code",
             ),
         ),

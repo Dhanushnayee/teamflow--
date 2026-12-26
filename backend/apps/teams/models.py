@@ -159,7 +159,7 @@ class TeamMembership(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.organization_membership.employee_id} -> {self.team.name}"
+        return f"{self.organization_membership.employee_code} -> {self.team.name}"
 
 
 class TeamActivity(models.Model):

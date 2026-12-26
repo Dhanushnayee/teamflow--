@@ -30,7 +30,7 @@ class TeamManagementAPITests(TestCase):
         self.emp_a1 = OrganizationMembership.objects.create(
             organization=self.org_a,
             employee=self.user_a1,
-            employee_id="A-001",
+            employee_code="A-001",
             department="Engineering",
             job_title="Lead Engineer",
             role=OrganizationRole.TEAM_LEADER,
@@ -38,7 +38,7 @@ class TeamManagementAPITests(TestCase):
         self.emp_a2 = OrganizationMembership.objects.create(
             organization=self.org_a,
             employee=self.user_a2,
-            employee_id="A-002",
+            employee_code="A-002",
             department="Engineering",
             job_title="Frontend Engineer",
             role=OrganizationRole.EMPLOYEE,
@@ -46,7 +46,7 @@ class TeamManagementAPITests(TestCase):
         self.emp_b1 = OrganizationMembership.objects.create(
             organization=self.org_b,
             employee=self.user_b1,
-            employee_id="B-001",
+            employee_code="B-001",
             department="Design",
             job_title="Designer",
             role=OrganizationRole.EMPLOYEE,

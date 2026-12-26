@@ -75,6 +75,7 @@ class OrganizationSerializer(serializers.ModelSerializer):
 
 
 class OrganizationEmployeeSerializer(serializers.ModelSerializer):
+    employee_id = serializers.CharField(source="employee_code", read_only=True)
     full_name = serializers.SerializerMethodField()
     email = serializers.EmailField(source="employee.email", read_only=True)
     role_label = serializers.CharField(source="get_role_display", read_only=True)
@@ -151,7 +152,7 @@ class OrganizationEmployeeWriteSerializer(serializers.Serializer):
 
         if OrganizationMembership.objects.filter(
             organization=organization,
-            employee_id=employee_code,
+            employee_code=employee_code,
         ).exists():
             raise serializers.ValidationError(
                 {"employee_id": "An employee with this ID already exists in this organization."}
@@ -184,7 +185,7 @@ class OrganizationEmployeeWriteSerializer(serializers.Serializer):
         return OrganizationMembership.objects.create(
             organization=organization,
             employee=user,
-            employee_id=employee_code,
+            employee_code=employee_code,
             phone=validated_data.get("phone", ""),
             role=validated_data["role"],
             department=validated_data["department"].strip(),
@@ -199,13 +200,13 @@ class OrganizationEmployeeWriteSerializer(serializers.Serializer):
             new_code = validated_data["employee_id"]
             if (
                 OrganizationMembership.objects.exclude(pk=instance.pk)
-                .filter(organization=organization, employee_id=new_code)
+                .filter(organization=organization, employee_code=new_code)
                 .exists()
             ):
                 raise serializers.ValidationError(
                     {"employee_id": "Another employee already uses this Employee ID."}
                 )
-            instance.employee_id = new_code
+            instance.employee_code = new_code
 
         user = instance.employee
         user_changed = False

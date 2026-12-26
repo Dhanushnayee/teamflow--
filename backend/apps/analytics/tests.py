@@ -17,14 +17,14 @@ class AnalyticsApiTests(TestCase):
         self.org2 = Organization.objects.create(name="Other Corp", slug="other-corp")
         self.admin = OrganizationMembership.objects.create(
             organization=self.org1,
-            employee_id="EMP-001",
+            employee_code="EMP-001",
             full_name="Alex Rivera",
             email="alex@acme.local",
             role="organization_admin",
         )
         self.other_user = OrganizationMembership.objects.create(
             organization=self.org2,
-            employee_id="EMP-999",
+            employee_code="EMP-999",
             full_name="External User",
             email="ext@other.local",
             role="employee",

@@ -17,7 +17,7 @@ class TaskManagementTests(TestCase):
         self.org_b = Organization.objects.create(name="Other Corp", email="ops@other.test")
         self.emp = OrganizationMembership.objects.create(
             organization=self.org,
-            employee_id="AC-01",
+            employee_code="AC-01",
             full_name="Sam Rivera",
             email="sam@acme.test",
             job_title="Engineer",
@@ -26,7 +26,7 @@ class TaskManagementTests(TestCase):
         )
         self.emp_b = OrganizationMembership.objects.create(
             organization=self.org_b,
-            employee_id="OT-01",
+            employee_code="OT-01",
             full_name="Pat Lee",
             email="pat@other.test",
             job_title="Engineer",

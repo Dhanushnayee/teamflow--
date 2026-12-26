@@ -59,7 +59,7 @@ def _serialize_profile(membership):
         "phone": ext.phone or membership.phone,
         "job_title": membership.job_title,
         "department": membership.department,
-        "employee_id": membership.employee_id,
+        "employee_id": membership.employee_code,
         "role": membership.role,
         "bio": ext.bio,
         "location": ext.location,

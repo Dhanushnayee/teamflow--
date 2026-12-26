@@ -126,7 +126,7 @@ class ConversationConsumer(AsyncJsonWebsocketConsumer):
             assert_can_access_conversation(conversation, actor)
         except Exception:
             return False, None
-        full_name = actor.employee.get_full_name().strip() or actor.employee.username or actor.employee_id
+        full_name = actor.employee.get_full_name().strip() or actor.employee.username or actor.employee_code
         return True, {"id": actor.id, "full_name": full_name}
 
     @database_sync_to_async

@@ -256,7 +256,7 @@ class ConversationParticipant(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.organization_membership.employee_id} in {self.conversation_id}"
+        return f"{self.organization_membership.employee_code} in {self.conversation_id}"
 
 
 class Message(models.Model):

@@ -199,7 +199,7 @@ class ProjectMembership(models.Model):
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.organization_membership.employee_id} -> {self.project.project_key}"
+        return f"{self.organization_membership.employee_code} -> {self.project.project_key}"
 
 
 class Milestone(models.Model):

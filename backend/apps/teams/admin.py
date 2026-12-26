@@ -14,7 +14,7 @@ class TeamAdmin(admin.ModelAdmin):
 class TeamMembershipAdmin(admin.ModelAdmin):
     list_display = ("team", "organization_membership", "role", "joined_at")
     list_filter = ("role", "team")
-    search_fields = ("organization_membership__employee_id", "team__name")
+    search_fields = ("organization_membership__employee_code", "team__name")
 
 
 @admin.register(TeamActivity)

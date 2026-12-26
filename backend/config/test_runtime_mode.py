@@ -276,6 +276,164 @@ class RuntimeModeTests(unittest.TestCase):
                                     )
         self.assertEqual(bad_queries, [], f"Invalid membership query kwargs: {bad_queries}")
 
+    def test_no_model_fk_attname_collisions(self):
+        import ast
+
+        collisions = []
+        for path in sorted((REPO_ROOT / "backend" / "apps").glob("*/models.py")):
+            tree = ast.parse(path.read_text(encoding="utf-8"), str(path))
+            for node in tree.body:
+                if not isinstance(node, ast.ClassDef):
+                    continue
+                fields = {}
+                fk_attnames = {}
+                for stmt in node.body:
+                    if (
+                        isinstance(stmt, ast.Assign)
+                        and len(stmt.targets) == 1
+                        and isinstance(stmt.targets[0], ast.Name)
+                        and isinstance(stmt.value, ast.Call)
+                        and isinstance(stmt.value.func, ast.Attribute)
+                        and isinstance(stmt.value.func.value, ast.Name)
+                        and stmt.value.func.value.id == "models"
+                    ):
+                        fname = stmt.targets[0].id
+                        ftype = stmt.value.func.attr
+                        if fname in fields:
+                            collisions.append(f"{path.name}:{node.name}.{fname} duplicate")
+                        fields[fname] = ftype
+                        if ftype in {"ForeignKey", "OneToOneField"}:
+                            fk_attnames[f"{fname}_id"] = fname
+                for attname, fkname in fk_attnames.items():
+                    if attname in fields:
+                        collisions.append(
+                            f"{path.name}:{node.name}.{fkname} ({fields[fkname]}) clashes with {attname}"
+                        )
+        self.assertEqual(collisions, [], f"Model E006/duplicate collisions found: {collisions}")
+
+    def test_employee_code_migration_preserves_data(self):
+        import importlib.util
+        import sqlite3
+        import sys
+        import types
+        from unittest import mock
+
+        class _DummyMigration:
+            pass
+
+        class _DummyMigrations:
+            Migration = _DummyMigration
+
+            class SeparateDatabaseAndState:
+                def __init__(self, state_operations=None, database_operations=None):
+                    self.state_operations = state_operations
+                    self.database_operations = database_operations
+
+            class RunPython:
+                noop = staticmethod(lambda *args, **kwargs: None)
+
+                def __init__(self, code, reverse_code=None):
+                    self.code = code
+                    self.reverse_code = reverse_code
+
+        fake_django = types.ModuleType("django")
+        fake_db = types.ModuleType("django.db")
+        fake_db.migrations = _DummyMigrations
+
+        mig_path = (
+            REPO_ROOT
+            / "backend"
+            / "apps"
+            / "organizations"
+            / "migrations"
+            / "0002_ensure_employee_code_column.py"
+        )
+        with mock.patch.dict(sys.modules, {"django": fake_django, "django.db": fake_db}):
+            spec = importlib.util.spec_from_file_location("mig_0002_emp_code", mig_path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+
+        class _SqliteIntrospection:
+            def table_names(self, cursor):
+                cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
+                return [r[0] for r in cursor.fetchall()]
+
+            def get_table_description(self, cursor, table_name):
+                cursor.execute(f'PRAGMA table_info("{table_name}")')
+                return [types.SimpleNamespace(name=row[1]) for row in cursor.fetchall()]
+
+        class _SqliteConnection:
+            vendor = "sqlite"
+
+            def __init__(self, conn):
+                self._conn = conn
+                self.introspection = _SqliteIntrospection()
+
+            def cursor(self):
+                class _CursorCtx:
+                    def __init__(self, cur):
+                        self._cur = cur
+
+                    def __enter__(self):
+                        return self._cur
+
+                    def __exit__(self, *args):
+                        self._cur.close()
+
+                return _CursorCtx(self._conn.cursor())
+
+        # Case A: Fresh schema already has employee_code + employee_id FK -> safe no-op
+        conn_a = sqlite3.connect(":memory:")
+        conn_a.execute(
+            "CREATE TABLE teamflow_organization_memberships "
+            "(id INTEGER PRIMARY KEY, employee_code VARCHAR(40), employee_id INTEGER)"
+        )
+        conn_a.execute(
+            "INSERT INTO teamflow_organization_memberships (id, employee_code, employee_id) "
+            "VALUES (1, 'EMP-100', 42)"
+        )
+        mod.ensure_employee_code_column(None, types.SimpleNamespace(connection=_SqliteConnection(conn_a)))
+        self.assertEqual(
+            conn_a.execute(
+                "SELECT id, employee_code, employee_id FROM teamflow_organization_memberships"
+            ).fetchall(),
+            [(1, "EMP-100", 42)],
+        )
+
+        # Case B: Legacy schema with string employee_id column -> renamed preserving values
+        conn_b = sqlite3.connect(":memory:")
+        conn_b.execute(
+            "CREATE TABLE teamflow_organization_memberships "
+            "(id INTEGER PRIMARY KEY, employee_id VARCHAR(40))"
+        )
+        conn_b.execute(
+            "INSERT INTO teamflow_organization_memberships (id, employee_id) VALUES (1, 'DEMO-1001')"
+        )
+        mod.ensure_employee_code_column(None, types.SimpleNamespace(connection=_SqliteConnection(conn_b)))
+        self.assertEqual(
+            conn_b.execute(
+                "SELECT id, employee_code FROM teamflow_organization_memberships"
+            ).fetchall(),
+            [(1, "DEMO-1001")],
+        )
+
+        # Case C: Legacy schema with integer employee_id FK only -> adds & backfills employee_code
+        conn_c = sqlite3.connect(":memory:")
+        conn_c.execute(
+            "CREATE TABLE teamflow_organization_memberships "
+            "(id INTEGER PRIMARY KEY, employee_id INTEGER)"
+        )
+        conn_c.execute(
+            "INSERT INTO teamflow_organization_memberships (id, employee_id) VALUES (7, 99)"
+        )
+        mod.ensure_employee_code_column(None, types.SimpleNamespace(connection=_SqliteConnection(conn_c)))
+        self.assertEqual(
+            conn_c.execute(
+                "SELECT id, employee_code, employee_id FROM teamflow_organization_memberships"
+            ).fetchall(),
+            [(7, "EMP-7", 99)],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

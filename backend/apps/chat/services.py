@@ -270,7 +270,7 @@ def create_conversation(actor, validated_data):
         conversation=conversation,
         sender=actor,
         message_type=MessageType.SYSTEM,
-        content=f"{actor.employee.get_full_name() or actor.employee_id} created #{conversation.name}.",
+        content=f"{actor.employee.get_full_name() or actor.employee_code} created #{conversation.name}.",
     )
     return conversation, True
 
@@ -321,7 +321,7 @@ def search_chat_for_actor(actor, query):
             | Q(description__icontains=q)
             | Q(participants__organization_membership__employee__first_name__icontains=q)
             | Q(participants__organization_membership__employee__last_name__icontains=q)
-            | Q(participants__organization_membership__employee_id__icontains=q)
+            | Q(participants__organization_membership__employee_code__icontains=q)
         )
         .distinct()[:20]
     )

@@ -34,7 +34,7 @@ class ChatModuleTests(TransactionTestCase):
         self.m1 = OrganizationMembership.objects.create(
             organization=self.org_a,
             employee=self.u1,
-            employee_id="TF-1",
+            employee_code="TF-1",
             department="Engineering",
             job_title="Lead",
             role=OrganizationRole.ADMIN,
@@ -42,7 +42,7 @@ class ChatModuleTests(TransactionTestCase):
         self.m2 = OrganizationMembership.objects.create(
             organization=self.org_a,
             employee=self.u2,
-            employee_id="TF-2",
+            employee_code="TF-2",
             department="Engineering",
             job_title="Engineer",
             role=OrganizationRole.EMPLOYEE,
@@ -50,7 +50,7 @@ class ChatModuleTests(TransactionTestCase):
         self.m3 = OrganizationMembership.objects.create(
             organization=self.org_b,
             employee=self.u3,
-            employee_id="OB-1",
+            employee_code="OB-1",
             department="Ops",
             job_title="Manager",
             role=OrganizationRole.ADMIN,

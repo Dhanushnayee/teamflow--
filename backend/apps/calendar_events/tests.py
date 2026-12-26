@@ -24,13 +24,13 @@ class CalendarModuleTests(TestCase):
         u3 = User.objects.create_user(username="cal3", first_name="Other", email="c3@example.com")
 
         self.m1 = OrganizationMembership.objects.create(
-            organization=self.org_a, employee=u1, employee_id="TF-1", department="Eng", job_title="Lead", role=OrganizationRole.ADMIN
+            organization=self.org_a, employee=u1, employee_code="TF-1", department="Eng", job_title="Lead", role=OrganizationRole.ADMIN
         )
         self.m2 = OrganizationMembership.objects.create(
-            organization=self.org_a, employee=u2, employee_id="TF-2", department="Eng", job_title="Dev", role=OrganizationRole.EMPLOYEE
+            organization=self.org_a, employee=u2, employee_code="TF-2", department="Eng", job_title="Dev", role=OrganizationRole.EMPLOYEE
         )
         self.m3 = OrganizationMembership.objects.create(
-            organization=self.org_b, employee=u3, employee_id="OB-1", department="Ops", job_title="Lead", role=OrganizationRole.ADMIN
+            organization=self.org_b, employee=u3, employee_code="OB-1", department="Ops", job_title="Lead", role=OrganizationRole.ADMIN
         )
 
     def _headers(self, member):

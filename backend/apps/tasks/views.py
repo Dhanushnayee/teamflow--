@@ -415,7 +415,7 @@ class TaskCalendarView(APIView):
                     assignee_map[t.assignee_id] = {
                         "id": t.assignee_id,
                         "full_name": t.assignee.full_name,
-                        "employee_id": t.assignee.employee_id,
+                        "employee_id": t.assignee.employee_code,
                     }
         elif scope["actor_id"]:
             self_emp = OrganizationMembership.objects.filter(id=scope["actor_id"]).first()
@@ -423,7 +423,7 @@ class TaskCalendarView(APIView):
                 assignee_map[self_emp.id] = {
                     "id": self_emp.id,
                     "full_name": self_emp.full_name,
-                    "employee_id": self_emp.employee_id,
+                    "employee_id": self_emp.employee_code,
                 }
 
         return Response(

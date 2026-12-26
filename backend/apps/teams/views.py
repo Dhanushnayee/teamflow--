@@ -302,7 +302,7 @@ class TeamMemberListCreateView(APIView):
         search = (request.query_params.get("search") or "").strip()
         if search:
             qs = qs.filter(
-                Q(organization_membership__employee_id__icontains=search)
+                Q(organization_membership__employee_code__icontains=search)
                 | Q(organization_membership__job_title__icontains=search)
                 | Q(organization_membership__department__icontains=search)
                 | Q(organization_membership__employee__first_name__icontains=search)
@@ -355,7 +355,7 @@ class TeamMemberListCreateView(APIView):
                 record_team_activity(
                     team,
                     "member_added",
-                    f"Added {org_member.employee_id} to {team.name}.",
+                    f"Added {org_member.employee_code} to {team.name}.",
                 )
         except IntegrityError:
             return Response(
@@ -431,12 +431,12 @@ class TeamMemberDetailView(APIView):
                 record_team_activity(
                     team,
                     "member_transferred",
-                    f"Transferred {membership.organization_membership.employee_id} to {target_team.name}.",
+                    f"Transferred {membership.organization_membership.employee_code} to {target_team.name}.",
                 )
                 record_team_activity(
                     target_team,
                     "member_added",
-                    f"Transferred {membership.organization_membership.employee_id} from {old_name}.",
+                    f"Transferred {membership.organization_membership.employee_code} from {old_name}.",
                 )
             else:
                 membership.role = new_role
@@ -444,7 +444,7 @@ class TeamMemberDetailView(APIView):
                 record_team_activity(
                     team,
                     "member_role_updated",
-                    f"Updated role for {membership.organization_membership.employee_id} to {membership.get_role_display()}.",
+                    f"Updated role for {membership.organization_membership.employee_code} to {membership.get_role_display()}.",
                 )
 
         return Response(TeamMembershipSerializer(membership).data)
@@ -457,7 +457,7 @@ class TeamMemberDetailView(APIView):
             pk=member_id,
             team=team,
         )
-        emp_code = membership.organization_membership.employee_id
+        emp_code = membership.organization_membership.employee_code
         with transaction.atomic():
             if team.leader_id == membership.organization_membership_id:
                 team.leader = None
@@ -514,7 +514,7 @@ class TeamLeaderAssignView(APIView):
                 record_team_activity(
                     team,
                     "leader_changed",
-                    f"Assigned {leader.employee_id} as Team Leader.",
+                    f"Assigned {leader.employee_code} as Team Leader.",
                 )
             else:
                 record_team_activity(team, "leader_changed", "Cleared team leader.")

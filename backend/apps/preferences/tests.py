@@ -19,7 +19,7 @@ class PreferencesAppTests(TestCase):
         self.admin = OrganizationMembership.objects.create(
             organization=self.org,
             employee=u1,
-            employee_id="PR-1",
+            employee_code="PR-1",
             role="organization_admin",
             department="Leadership",
             job_title="Admin",
@@ -27,7 +27,7 @@ class PreferencesAppTests(TestCase):
         self.employee = OrganizationMembership.objects.create(
             organization=self.org,
             employee=u2,
-            employee_id="PR-2",
+            employee_code="PR-2",
             role="employee",
             department="Engineering",
             job_title="Developer",

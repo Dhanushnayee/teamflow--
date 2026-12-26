@@ -13,7 +13,7 @@ class OrganizationAdmin(admin.ModelAdmin):
 @admin.register(OrganizationMembership)
 class OrganizationMembershipAdmin(admin.ModelAdmin):
     list_display = (
-        "employee_id",
+        "employee_code",
         "organization",
         "employee",
         "department",
@@ -21,7 +21,7 @@ class OrganizationMembershipAdmin(admin.ModelAdmin):
         "status",
         "joined_at",
     )
-    search_fields = ("employee_id", "employee__email", "department", "job_title")
+    search_fields = ("employee_code", "employee__email", "department", "job_title")
     list_filter = ("role", "status", "department")
 
 

@@ -18,8 +18,10 @@ from .serializers import (
 from .services import build_organization_statistics, record_activity
 
 ALLOWED_EMPLOYEE_SORT_FIELDS = {
-    "employee_id": "employee_id",
-    "-employee_id": "-employee_id",
+    "employee_id": "employee_code",
+    "-employee_id": "-employee_code",
+    "employee_code": "employee_code",
+    "-employee_code": "-employee_code",
     "full_name": "employee__first_name",
     "-full_name": "-employee__first_name",
     "department": "department",
@@ -139,7 +141,7 @@ class OrganizationEmployeeListCreateView(APIView):
         search = (request.query_params.get("search") or "").strip()
         if search:
             queryset = queryset.filter(
-                Q(employee_id__icontains=search)
+                Q(employee_code__icontains=search)
                 | Q(employee__first_name__icontains=search)
                 | Q(employee__last_name__icontains=search)
                 | Q(employee__email__icontains=search)
@@ -156,7 +158,7 @@ class OrganizationEmployeeListCreateView(APIView):
 
         sort_param = (request.query_params.get("sort") or "-joined_at").strip()
         order_field = ALLOWED_EMPLOYEE_SORT_FIELDS.get(sort_param, "-joined_at")
-        queryset = queryset.order_by(order_field, "employee_id")
+        queryset = queryset.order_by(order_field, "employee_code")
 
         paginator = EmployeePagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
@@ -176,7 +178,7 @@ class OrganizationEmployeeListCreateView(APIView):
         record_activity(
             organization,
             "employee_added",
-            f"{full_name} ({membership.employee_id}) joined {membership.department}.",
+            f"{full_name} ({membership.employee_code}) joined {membership.department}.",
         )
         return Response(
             OrganizationEmployeeSerializer(membership).data,
@@ -192,7 +194,7 @@ class OrganizationEmployeeDetailView(APIView):
         )
         if str(employee_id).isdigit():
             return get_object_or_404(queryset, pk=int(employee_id))
-        return get_object_or_404(queryset, employee_id__iexact=employee_id)
+        return get_object_or_404(queryset, employee_code__iexact=employee_id)
 
     def get(self, request, pk, employee_id):
         require_permission(request, "employee.view")
@@ -214,7 +216,7 @@ class OrganizationEmployeeDetailView(APIView):
         record_activity(
             updated.organization,
             "employee_updated",
-            f"Updated profile for {full_name} ({updated.employee_id}).",
+            f"Updated profile for {full_name} ({updated.employee_code}).",
         )
         return Response(OrganizationEmployeeSerializer(updated).data)
 
@@ -223,7 +225,7 @@ class OrganizationEmployeeDetailView(APIView):
         membership = self.get_membership(pk, employee_id)
         org = membership.organization
         full_name = membership.employee.get_full_name().strip() or membership.employee.email
-        code = membership.employee_id
+        code = membership.employee_code
         membership.delete()
         record_activity(
             org,

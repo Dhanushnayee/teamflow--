@@ -35,12 +35,12 @@ def _employee_summary(org_membership):
     full_name = (
         user.get_full_name()
         if hasattr(user, "get_full_name") and user.get_full_name()
-        else org_membership.employee_id
+        else org_membership.employee_code
     )
     return {
         "id": org_membership.id,
         "organization": org_membership.organization_id,
-        "employee_id": org_membership.employee_id,
+        "employee_id": org_membership.employee_code,
         "full_name": full_name,
         "email": getattr(user, "email", ""),
         "job_title": org_membership.job_title,

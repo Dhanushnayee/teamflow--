@@ -68,13 +68,13 @@ def build_team_workload(team):
         full_name = (
             user.get_full_name()
             if hasattr(user, "get_full_name") and user.get_full_name()
-            else emp.employee_id
+            else emp.employee_code
         )
         members.append(
             {
                 "membership_id": m.id,
                 "organization_membership": emp.id,
-                "employee_id": emp.employee_id,
+                "employee_id": emp.employee_code,
                 "full_name": full_name,
                 "job_title": emp.job_title,
                 "role": m.role,

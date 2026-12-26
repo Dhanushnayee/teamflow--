@@ -81,7 +81,7 @@ class OrganizationMembership(models.Model):
         on_delete=models.CASCADE,
         related_name="organization_memberships",
     )
-    employee_id = models.CharField(max_length=40, db_index=True)
+    employee_code = models.CharField(max_length=40, db_index=True)
     phone = models.CharField(max_length=40, blank=True, default="")
     role = models.CharField(
         max_length=32,

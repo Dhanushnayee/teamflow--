@@ -257,7 +257,7 @@ def ensure_demo_workspace(*, seed_sample_data: bool = True) -> dict:
             organization=demo_org,
             employee=user,
             defaults={
-                "employee_id": spec["employee_id"],
+                "employee_code": spec["employee_id"],
                 "role": spec["role"],
                 "department": spec["department"],
                 "job_title": spec["job_title"],
