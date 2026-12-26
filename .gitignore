@@ -19,7 +19,7 @@ backend/staticfiles/
 backend/media/
 db.sqlite3
 *.sqlite3
-data/
+/data/
 
 # Environment variables & secrets
 .env
